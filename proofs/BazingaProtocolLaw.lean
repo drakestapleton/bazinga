@@ -10,7 +10,7 @@ Audit standard (2026-11-28):
 - Pure core Lean 4 (zero external dependencies)
 - `0 sorry`, `0 native_decide`, `0 warnings`, `0 errors` under `-DwarningAsError=true`
 - `#print axioms` strictly a subset of `[propext, Classical.choice, Quot.sound]`
-- 24 core protocol theorems + 10 load-bearing broken-model negative controls (`neg_ctrl_01`..`neg_ctrl_10`), total 34 theorem/lemma declarations.
+- 27 core protocol theorems + 12 load-bearing broken-model negative controls (`neg_ctrl_01`..`neg_ctrl_12`), total 39 theorem/lemma declarations.
 -/
 
 namespace BazingaProtocolLaw
@@ -592,6 +592,97 @@ theorem neg_ctrl_10_broken_strand_canary_bypass :
     brokenPermittedIgnoreCanary pol atom = true ∧ atomPermitted pol atom = false := by
   decide
 
+/-! ## 8. Signed `OMQT01` Quarantine Capsules & `OMIN01` Budget Compliance -/
+
+structure OmqtCapsule where
+  isFunnel  : Bool
+  magicOk   : Bool
+  verOk     : Bool
+  trailerOk : Bool
+  keyMatch  : Bool
+  sigOk     : Bool
+  deriving DecidableEq, Repr
+
+def omqtAdmitted (q : OmqtCapsule) : Bool :=
+  q.magicOk && q.verOk && q.keyMatch && q.sigOk && (!q.isFunnel || q.trailerOk)
+
+theorem omqt01_funnel_and_bridge_layouts_within_176 :
+    (0 + 6 ≤ 6 ∧ 6 + 2 = 8 ∧ 8 + 8 = 16 ∧ 16 + 8 = 24 ∧ 24 + 8 = 32 ∧
+     32 + 8 = 40 ∧ 40 + 32 = 72 ∧ 72 + 32 = 104 ∧ 104 + 64 = 168 ∧ 168 + 8 = 176) ∧
+    (0 + 6 ≤ 6 ∧ 6 + 2 = 8 ∧ 8 + 1 ≤ 16 ∧ 16 + 8 ≤ 40 ∧
+     40 + 32 = 72 ∧ 72 + 32 = 104 ∧ 104 + 8 = 112 ∧ 112 + 64 = 176) := by
+  decide
+
+theorem omqt01_verify_requires_sig_and_authority (q : OmqtCapsule) :
+    omqtAdmitted q = true ↔
+      q.magicOk = true ∧ q.verOk = true ∧ q.keyMatch = true ∧ q.sigOk = true ∧
+      (q.isFunnel = false ∨ q.trailerOk = true) := by
+  unfold omqtAdmitted
+  cases q.isFunnel <;> cases q.magicOk <;> cases q.verOk <;>
+    cases q.trailerOk <;> cases q.keyMatch <;> cases q.sigOk <;> decide
+
+structure OminBudget where
+  intentShaMatch : Bool
+  reqMutMask     : Nat
+  minMutants     : Nat
+  minBps         : Nat
+  maxP99Us       : Nat
+  maxRssKib      : Nat
+  maxFdDelta     : Nat
+  maxXidDelta    : Nat
+  deriving DecidableEq, Repr
+
+structure OmrcTelemetry where
+  hitMutMask  : Nat
+  mutGen      : Nat
+  measBps     : Nat
+  measP99Us   : Nat
+  cliLatUs    : Nat
+  measRssKib  : Nat
+  measFdDelta : Nat
+  measXidDelta : Nat
+  deriving DecidableEq, Repr
+
+def omrcMeetsOminBudget (b : OminBudget) (t : OmrcTelemetry) : Bool :=
+  b.intentShaMatch &&
+  decide ((t.hitMutMask &&& b.reqMutMask) = b.reqMutMask) &&
+  decide (t.mutGen ≥ b.minMutants) &&
+  decide (t.measBps ≥ b.minBps) &&
+  decide (t.measP99Us ≤ b.maxP99Us) &&
+  decide (b.maxP99Us = 0 ∨ t.cliLatUs ≤ b.maxP99Us) &&
+  decide (t.measRssKib ≤ b.maxRssKib) &&
+  decide (t.measFdDelta ≤ b.maxFdDelta) &&
+  decide (t.measXidDelta ≤ b.maxXidDelta)
+
+theorem omin01_budget_compliance_iff (b : OminBudget) (t : OmrcTelemetry) :
+    omrcMeetsOminBudget b t = true ↔
+      b.intentShaMatch = true ∧
+      (t.hitMutMask &&& b.reqMutMask) = b.reqMutMask ∧
+      t.mutGen ≥ b.minMutants ∧
+      t.measBps ≥ b.minBps ∧
+      t.measP99Us ≤ b.maxP99Us ∧
+      (b.maxP99Us = 0 ∨ t.cliLatUs ≤ b.maxP99Us) ∧
+      t.measRssKib ≤ b.maxRssKib ∧
+      t.measFdDelta ≤ b.maxFdDelta ∧
+      t.measXidDelta ≤ b.maxXidDelta := by
+  unfold omrcMeetsOminBudget
+  simp [Bool.and_eq_true, decide_eq_true_eq, and_assoc]
+
+def brokenMagicOnlyOmqtAdmitted (q : OmqtCapsule) : Bool := q.magicOk
+
+theorem neg_ctrl_11_broken_unsigned_omqt01_accepted :
+    let unsignedFake : OmqtCapsule := ⟨true, true, false, false, false, false⟩
+    brokenMagicOnlyOmqtAdmitted unsignedFake = true ∧ omqtAdmitted unsignedFake = false := by
+  decide
+
+def brokenSkipOminBudget (_b : OminBudget) (_t : OmrcTelemetry) : Bool := true
+
+theorem neg_ctrl_12_broken_omin01_budget_bypass :
+    let intent : OminBudget := ⟨true, 31, 10, 1000000, 5000, 4096, 0, 0⟩
+    let xidBreach : OmrcTelemetry := ⟨31, 12, 2500000, 1200, 1200, 1024, 0, 1⟩
+    brokenSkipOminBudget intent xidBreach = true ∧ omrcMeetsOminBudget intent xidBreach = false := by
+  decide
+
 #print axioms omza01_fields_ordered_within_832
 #print axioms beats_asymm
 #print axioms pickBetter_comm_distinct
@@ -601,5 +692,10 @@ theorem neg_ctrl_10_broken_strand_canary_bypass :
 #print axioms strand_requires_canary_match
 #print axioms neg_ctrl_08_broken_frozen_membrane_bypass
 #print axioms neg_ctrl_10_broken_strand_canary_bypass
+#print axioms omqt01_funnel_and_bridge_layouts_within_176
+#print axioms omqt01_verify_requires_sig_and_authority
+#print axioms omin01_budget_compliance_iff
+#print axioms neg_ctrl_11_broken_unsigned_omqt01_accepted
+#print axioms neg_ctrl_12_broken_omin01_budget_bypass
 
 end BazingaProtocolLaw

@@ -434,13 +434,58 @@ check lattice-sync-tcp-ca 0 run_z lattice-sync "$T/lat_c" 127.0.0.1 "$LTCP"
 wait "$LTSRV_PID" 2>/dev/null || true
 cmp -s "$T/lat_c/lattice.root" "$T/lat_a/lattice.root" && { pass=$((pass+1)); echo "PASS lattice-sync-tcp-confluent"; } || { fail=$((fail+1)); echo "FAIL lattice-sync-tcp-confluent"; }
 
-# OMQT01 quarantine excludes quarantined actor's atoms & blocks future admits
+# OMQT01 quarantine: refuse unsigned fake, wrong trailer, tampered sig, wrong target, and "none" on flag=1;
+# accept signed Bridge & Funnel ("10TQMO") OMQT01 and exclude quarantined actor from frontier
 printf 'OMQT01' > "$T/fake.omqt"
 printf '\x00%.0s' $(seq 1 170) >> "$T/fake.omqt"
-check quarantine-anon2 0 run_z quarantine "$T/lat_c" "$T/anon2.pub" "$T/fake.omqt" 1 "$T/hot.seed"
+check neg-unsigned-omqt01-refused 61 run_z quarantine "$T/lat_c" "$T/anon2.pub" "$T/fake.omqt" 1 "$T/hot.seed"
+check neg-none-omqt-qfl1-refused 61 run_z quarantine "$T/lat_c" "$T/anon2.pub" none 1 "$T/hot.seed"
+
+check craft-omqt-bridge 0 run_z craft-omqt "$T/anon2.pub" 1 "$T/hot.seed" "$T/real_bridge.omqt"
+check craft-omqt-funnel 0 run_z craft-omqt-funnel 7 1 "$T/hot.seed" "$T/real_funnel.omqt"
+
+cp "$T/real_bridge.omqt" "$T/bad_sig_bridge.omqt"
+printf '\xff' | dd of="$T/bad_sig_bridge.omqt" bs=1 seek=120 count=1 conv=notrunc 2>/dev/null
+check neg-tamper-omqt-bridge-sig 61 run_z quarantine "$T/lat_c" "$T/anon2.pub" "$T/bad_sig_bridge.omqt" 1 "$T/hot.seed"
+check neg-wrong-target-omqt-bridge 61 run_z quarantine "$T/lat_c" "$T/anon1.pub" "$T/real_bridge.omqt" 1 "$T/hot.seed"
+check neg-wrong-signer-omqt-bridge 61 run_z quarantine "$T/lat_c" "$T/anon2.pub" "$T/real_bridge.omqt" 1 "$T/cold.seed"
+
+cp "$T/real_funnel.omqt" "$T/bad_trailer_funnel.omqt"
+printf 'XXXXXX' | dd of="$T/bad_trailer_funnel.omqt" bs=1 seek=168 count=6 conv=notrunc 2>/dev/null
+check neg-bad-omqt-funnel-trailer 61 run_z quarantine "$T/lat_c" "$T/anon2.pub" "$T/bad_trailer_funnel.omqt" 1 "$T/hot.seed"
+
+cp "$T/real_funnel.omqt" "$T/bad_sig_funnel.omqt"
+printf '\xff' | dd of="$T/bad_sig_funnel.omqt" bs=1 seek=110 count=1 conv=notrunc 2>/dev/null
+check neg-tamper-omqt-funnel-sig 61 run_z quarantine "$T/lat_c" "$T/anon2.pub" "$T/bad_sig_funnel.omqt" 1 "$T/hot.seed"
+
+check quarantine-anon2 0 run_z quarantine "$T/lat_c" "$T/anon2.pub" "$T/real_bridge.omqt" 1 "$T/hot.seed"
 check neg-quarantined-admit 32 run_z admit-atom "$T/lat_c" code "code:blocked.om" "$T/kb.om" "$OMRC" 100 10 900 4 "$ZERO_HEX" "$T/anon2.seed"
 check project-post-quarantine 0 run_z project "$T/lat_c"
 grep -q 'winners=3' "$T/out" && { pass=$((pass+1)); echo "PASS quarantine-excludes-actor-from-frontier"; } || { fail=$((fail+1)); echo "FAIL quarantine-excludes-actor-from-frontier: $(cat "$T/out")"; }
+
+# Also verify Funnel ("10TQMO") signed OMQT01 acceptance & root unquarantine on dedicated store
+check lat-init-fun 0 run_z init "$T/lat_fun" "$T/hot.seed" "$T/cold.pub"
+check quarantine-funnel-accept 0 run_z quarantine "$T/lat_fun" "$T/anon2.pub" "$T/real_funnel.omqt" 1 "$T/hot.seed"
+check verify-lat-fun 0 run_z verify "$T/lat_fun"
+check unquarantine-cold-none 0 run_z quarantine "$T/lat_fun" "$T/anon2.pub" none 0 "$T/cold.seed"
+
+# OMIN01 intent + budget verification inside admit-atom
+OMIN_OK="./tests/fixtures/sample_bound.omin"
+OMRC_OK="./tests/fixtures/sample_bound.omrc"
+OMRC_XID="./tests/fixtures/sample_breach_xid.omrc"
+OMRC_P99="./tests/fixtures/sample_breach_p99.omrc"
+check lat-init-omin 0 run_z init "$T/lat_omin" "$T/hot.seed" "$T/cold.pub"
+check policy-init-omin 0 run_z policy "$T/lat_omin" 7 64 0 0 "$ZERO_HEX" "$ZERO_HEX" "$T/hot.seed"
+check admit-atom-omin-pass 0 run_z admit-atom "$T/lat_omin" code "code:omin_ok.om" "$T/ka1.om" "$OMRC_OK" 100 1000 128 4 "$ZERO_HEX" "$T/anon1.seed" "$OMIN_OK"
+check neg-admit-missing-omin 44 run_z admit-atom "$T/lat_omin" code "code:omin_miss.om" "$T/ka1.om" "$OMRC_OK" 100 1000 128 4 "$ZERO_HEX" "$T/anon1.seed"
+cp "$OMIN_OK" "$T/tamper.omin"
+printf '\xff' | dd of="$T/tamper.omin" bs=1 seek=144 count=1 conv=notrunc 2>/dev/null
+check neg-admit-tamper-omin 44 run_z admit-atom "$T/lat_omin" code "code:omin_tamp.om" "$T/ka1.om" "$OMRC_OK" 100 1000 128 4 "$ZERO_HEX" "$T/anon1.seed" "$T/tamper.omin"
+check neg-admit-xid-breach 44 run_z admit-atom "$T/lat_omin" code "code:omin_xid.om" "$T/ka1.om" "$OMRC_XID" 100 1000 128 4 "$ZERO_HEX" "$T/anon1.seed" "$OMIN_OK"
+check neg-admit-p99-breach 44 run_z admit-atom "$T/lat_omin" code "code:omin_p99.om" "$T/ka1.om" "$OMRC_P99" 100 1000 128 4 "$ZERO_HEX" "$T/anon1.seed" "$OMIN_OK"
+check neg-admit-cli-lat-breach 44 run_z admit-atom "$T/lat_omin" code "code:omin_clat.om" "$T/ka1.om" "$OMRC_OK" 100 6000 128 4 "$ZERO_HEX" "$T/anon1.seed" "$OMIN_OK"
+check omin-rsi-stats 0 run_z rsi-stats "$T/lat_omin"
+grep -q 'proven=1 refusals=5' "$T/out" && { pass=$((pass+1)); echo "PASS omin-refusal-tuples-logged"; } || { fail=$((fail+1)); echo "FAIL omin-refusal-tuples-logged: $(cat "$T/out")"; }
 
 # COLD_GUARDIAN emergency FROZEN policy blocks all effects (has-gene rc=64, frozen=1)
 check cold-freeze 0 run_z policy "$T/lat_c" 8 64 0 0 "$CANARY_HEX" "$ZERO_HEX" "$T/cold.seed"

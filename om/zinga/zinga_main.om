@@ -24,6 +24,8 @@ text zg_c_lsync_udp "lattice-sync-udp"
 text zg_c_rsi_stats "rsi-stats"
 text zg_c_rsi_export "rsi-export"
 text zg_c_has_gene "has-gene"
+text zg_c_craft_omqt "craft-omqt"
+text zg_c_craft_omqt_f "craft-omqt-funnel"
 
 fn zg_cmd_eq a view uchar * n ulong b view uchar * to bool
 if ne n len b
@@ -123,6 +125,12 @@ ret za_cmd_rsi_export
 end
 if zg_cmd_eq cmd uc zg_c_has_gene
 ret za_cmd_has_gene
+end
+if zg_cmd_eq cmd uc zg_c_craft_omqt
+ret zg_cmd_craft_omqt 0
+end
+if zg_cmd_eq cmd uc zg_c_craft_omqt_f
+ret zg_cmd_craft_omqt 1
 end
 zg_err zg_e_usage
 ret 60

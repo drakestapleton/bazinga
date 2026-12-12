@@ -838,13 +838,14 @@ end
 ret true
 end
 
-fn za_check_admit_gates cls ulong mdl ulong can view uchar 32 to int
+fn za_check_admit_gates cls ulong mdl ulong lu ulong can view uchar 32 to int
 aid = new uchar 32 0
 pc = new uchar 32 0
 if not za_load_admit_omrc
 ret 62
 end
 omrc_ok = zg_verify_omrc_mem ulong get zg_bn 0
+bud_ok = zg_verify_atom_intent_budget omrc_ok lu
 an = zg_load_arg 5
 if lt an 0
 zg_err zg_e_io
@@ -872,7 +873,7 @@ min_mdl = get zg_pol_min_mdl 0
 end
 end
 mdl_ok = ge mdl min_mdl
-if or not omrc_ok or not mdl_ok not can_ok
+if or not omrc_ok or not bud_ok or not mdl_ok not can_ok
 za_put32 12 uint ZA_CLS_REFUSAL
 za_sign_omza
 za_sha_omza aid
@@ -880,6 +881,10 @@ sv = za_save_omza_id aid
 if not omrc_ok
 zg_err zg_e_omrc
 ret 41
+end
+if not bud_ok
+zg_err zg_e_budget
+ret 44
 end
 if not mdl_ok
 zg_err zg_e_mdl
@@ -932,11 +937,27 @@ za_emit_omza_ok cls aid lbl ln mdl
 ret 0
 end
 
+fn za_load_opt_omin to void
+put zg_has_omin 0 0
+if ne zp_argc 14
+ret
+end
+on = zg_load_arg 13
+if ne on 256
+put zg_has_omin 0 2
+ret
+end
+for i ulong 256
+put zg_omin i get zg_buf i
+end
+put zg_has_omin 0 1
+end
+
 fn za_cmd_admit_atom to int
 pk = new uchar 32 0
 can = new uchar 32 0
 lbl = new uchar 128 0
-if ne zp_argc 13
+if or lt zp_argc 13 gt zp_argc 14
 zg_err zg_e_usage
 ret 60
 end
@@ -977,9 +998,11 @@ zg_err zg_e_perm
 ret 33
 end
 end
+za_load_opt_omin
 za_prep_omza cls lbl ulong ln can
 mdl = zg_parse_u64 9
-grc = za_check_admit_gates cls mdl can
+lu = zg_parse_u64 8
+grc = za_check_admit_gates cls mdl lu can
 if ne grc 0
 ret grc
 end

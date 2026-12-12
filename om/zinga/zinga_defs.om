@@ -77,6 +77,8 @@ global zg_pol_vpk uchar 32
 global zg_qcnt ulong 1
 global zg_omza uchar 832
 global zg_omza_buf uchar 1024
+global zg_omin uchar 256
+global zg_has_omin ulong 1
 global zg_lat_root uchar 32
 global zg_lat_stat ulong 8
 global zg_lcnt ulong 1
@@ -93,6 +95,10 @@ text zg_t_wk96 "OMZG96"
 text zg_t_amagic "OMZA01"
 text zg_t_adom "OMZA01-SIG-V1"
 text zg_t_omqt_magic "OMQT01"
+text zg_t_omqt_trail "10TQMO"
+text zg_t_omqt_dom "OMQT01-SIG-V1"
+text zg_t_omin_magic "OMIN01"
+text zg_t_omin_seal "OMIN01_SEAL_V1"
 text zg_t_seg "/zinga.seg"
 text zg_t_segtmp "/zinga.seg.tmp"
 text zg_t_blobs "/blobs"

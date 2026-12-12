@@ -30,9 +30,11 @@ text zg_m_pol_md " min_mdl="
 text zg_m_qt_ok "ZINGA_QUARANTINE_OK seq="
 text zg_m_qt_fg " flag="
 text zg_e_quar "REFUSED: actor key is quarantined by OMQT01"
-text zg_e_badomqt "REFUSED: OMQT01 quarantine capsule malformed"
+text zg_e_badomqt "REFUSED: OMQT01 quarantine capsule malformed or invalid signature"
+text zg_e_budget "REFUSED_LOGGED: OMIN01 intent missing, invalid, or physical/mutant budget breached"
 text zg_t_none "none"
 text zg_t_zero "zero"
+text zg_m_cqt_ok "ZINGA_OMQT_OK out="
 
 fn zg_hex_nibble c uchar to long
 if and ge c 48 le c 57
@@ -407,7 +409,7 @@ end
 ret 0
 end
 
-fn zg_apply_rec seq ulong chk_blobs ulong to ulong
+fn zg_apply_rec seq ulong chk_blobs ulong pay_off ulong to ulong
 ak = new uchar 32 0
 tpk = new uchar 32 0
 for i ulong 32
@@ -485,6 +487,10 @@ zg_err zg_e_unauth
 ret 31
 end
 end
+if not zg_replay_check_omqt ak tpk qfl pay_off
+zg_err zg_e_badomqt
+ret 22
+end
 qact = uchar 1
 if eq qfl 0
 qact = 0
@@ -548,7 +554,7 @@ if gt add add off 256 plen tot
 zg_err zg_e_badseg
 ret 21
 end
-rc2 = zg_apply_rec seq chk_blobs
+rc2 = zg_apply_rec seq chk_blobs add off 256
 if ne rc2 0
 ret rc2
 end
@@ -623,9 +629,9 @@ zg_oflush 1
 ret 0
 end
 
-fn zg_quar_load_tpk tpk edit uchar 32 to long
+fn zg_load_pk_or_hex idx ulong tpk edit uchar 32 to long
 tb = new uchar 128 0
-qn = zp_argread 3 tb 128
+qn = zp_argread idx tb 128
 if eq qn 64
 if not zg_parse_hex32_str tb 0 64 tpk
 zg_err zg_e_badkey
@@ -633,7 +639,7 @@ ret 61
 end
 ret 0
 end
-bn = zg_load_arg 3
+bn = zg_load_arg idx
 if ne bn 32
 zg_err zg_e_badkey
 ret 61
@@ -644,10 +650,143 @@ end
 ret 0
 end
 
-fn zg_quar_load_omqt qh edit uchar 32 has_out edit ulong 1 pay_out edit ulong 1 to long
+fn zg_quar_load_tpk tpk edit uchar 32 to long
+ret zg_load_pk_or_hex 3 tpk
+end
+
+fn zg_is_word4 tb view uchar 128 nb long want view uchar * to bool
+if ne nb long len want
+ret false
+end
+for i ulong ulong nb bound 16
+if ne get tb i get want i
+ret false
+end
+end
+ret true
+end
+
+fn zg_verify_omqt_funnel ak view uchar 32 to bool
+msg = new uchar 65536 0
+sg = new uchar 64 0
+if or ne get zg_buf 6 1 ne get zg_buf 7 0
+ret false
+end
+for j ulong 6
+if ne get zg_buf add 168 j get zg_t_omqt_trail j
+ret false
+end
+end
+if or ne get zg_buf 174 0 ne get zg_buf 175 0
+ret false
+end
+for p ulong 32
+if ne get zg_buf add 72 p get ak p
+ret false
+end
+end
+for m ulong 104
+put msg m get zg_buf m
+end
+for s ulong 64
+put sg s get zg_buf add 104 s
+end
+ret eq edverify ak msg 104 sg ulong 0 ulong 1
+end
+
+fn zg_verify_omqt_bridge ak view uchar 32 tpk view uchar 32 to bool
+mm = new uchar 65536 0
+sg = new uchar 64 0
+if or ne get zg_buf 6 0 or ne get zg_buf 7 0 ne get zg_buf 8 1
+ret false
+end
+for r1 ulong 7
+if ne get zg_buf add 9 r1 0
+ret false
+end
+end
+for r2 ulong 16
+if ne get zg_buf add 24 r2 0
+ret false
+end
+end
+for r3 ulong 8
+if ne get zg_buf add 104 r3 0
+ret false
+end
+end
+for p ulong 32
+if ne get zg_buf add 40 p get tpk p
+ret false
+end
+end
+dl = len zg_t_omqt_dom
+for k ulong dl bound 32
+put mm k get zg_t_omqt_dom k
+end
+put mm dl 0
+base = add dl 1
+for m ulong 112
+put mm add base m get zg_buf m
+end
+for s ulong 64
+put sg s get zg_buf add 112 s
+end
+ret eq edverify ak mm add base 112 sg ulong 0 ulong 1
+end
+
+fn zg_verify_omqt_mem ak view uchar 32 tpk view uchar 32 plen ulong to bool
+if ne plen 176
+ret false
+end
+for mi ulong 6
+if ne get zg_buf mi get zg_t_omqt_magic mi
+ret false
+end
+end
+if eq get zg_buf 6 1
+ret zg_verify_omqt_funnel ak
+end
+if eq get zg_buf 6 0
+ret zg_verify_omqt_bridge ak tpk
+end
+ret false
+end
+
+fn zg_replay_check_omqt ak view uchar 32 tpk view uchar 32 qfl ulong pay_off ulong to bool
+plen = zg_get64 184
+if and eq qfl 0 eq plen 0
+ret true
+end
+if ne plen 176
+ret false
+end
+if not zp_ensure_buf 176
+ret false
+end
+for i ulong 176
+put zg_buf i get zg_seg add pay_off i
+end
+if not zg_verify_omqt_mem ak tpk 176
+ret false
+end
+zg_sha_buf 176
+for j ulong 32
+if ne get sh_dig j get zg_hdr add 80 j
+ret false
+end
+end
+ret true
+end
+
+fn zg_quar_load_omqt ak view uchar 32 tpk view uchar 32 qfl ulong qh edit uchar 32 has_out edit ulong 1 pay_out edit ulong 1 to long
 tb = new uchar 128 0
 ob = zp_argread 4 tb 128
-if and eq ob long len zg_t_none eq get tb 0 110
+if zg_is_word4 tb ob zg_t_none
+if ne qfl 0
+zg_err zg_e_badomqt
+ret 61
+end
 for z ulong 32
 put qh z 0
 end
@@ -660,11 +799,9 @@ if ne on 176
 zg_err zg_e_badomqt
 ret 61
 end
-for mi ulong 6
-if ne get zg_buf mi get zg_t_omqt_magic mi
+if not zg_verify_omqt_mem ak tpk ulong on
 zg_err zg_e_badomqt
 ret 61
-end
 end
 zg_sha_buf 176
 for z ulong 32
@@ -694,10 +831,6 @@ rc1 = zg_quar_load_tpk tpk
 if ne rc1 0
 ret int rc1
 end
-rc2 = zg_quar_load_omqt qh has_p pay_p
-if ne rc2 0
-ret int rc2
-end
 qfl = zg_parse_u64 5
 if not zg_load_key32 6 0
 zg_err zg_e_badkey
@@ -718,6 +851,10 @@ zg_err zg_e_unauth
 ret 31
 end
 end
+rc2 = zg_quar_load_omqt ak tpk qfl qh has_p pay_p
+if ne rc2 0
+ret int rc2
+end
 for i ulong 32
 put zg_ahash i get tpk i
 put zg_phash i get qh i
@@ -737,6 +874,105 @@ zg_ot zg_m_qt_ok
 zg_odec seq
 zg_ot zg_m_qt_fg
 zg_odec qfl
+zg_ob 10
+zg_oflush 1
+ret 0
+end
+
+fn zg_craft_put64 qt edit uchar 176 off ulong v ulong to void
+for i ulong 8
+put qt add off i uchar and shr v mul i 8 255
+end
+end
+
+fn zg_craft_bridge_omqt qt edit uchar 176 to int
+tpk = new uchar 32 0
+mm = new uchar 65536 0
+sg = new uchar 64 0
+sd = new uchar 32 0
+rc1 = zg_load_pk_or_hex 2 tpk
+if ne rc1 0
+ret int rc1
+end
+put qt 8 1
+zg_craft_put64 qt 16 zg_parse_u64 3
+for j ulong 32
+put qt add 40 j get tpk j
+put sd j get zg_seed j
+end
+dl = len zg_t_omqt_dom
+for k ulong dl bound 32
+put mm k get zg_t_omqt_dom k
+end
+put mm dl 0
+base = add dl 1
+for m ulong 112
+put mm add base m get qt m
+end
+ues_sign sd mm add base 112 sg
+for s ulong 64
+put qt add 112 s get sg s
+end
+ret 0
+end
+
+fn zg_craft_funnel_omqt qt edit uchar 176 to void
+mm = new uchar 65536 0
+sg = new uchar 64 0
+sd = new uchar 32 0
+put qt 6 1
+zg_craft_put64 qt 8 zg_parse_u64 2
+zg_craft_put64 qt 16 1
+zg_craft_put64 qt 24 3
+zg_craft_put64 qt 32 zg_parse_u64 3
+for j ulong 32
+put qt add 72 j get zg_pub j
+put sd j get zg_seed j
+end
+for t ulong 6
+put qt add 168 t get zg_t_omqt_trail t
+end
+for m ulong 104
+put mm m get qt m
+end
+ues_sign sd mm 104 sg
+for s ulong 64
+put qt add 104 s get sg s
+end
+end
+
+fn zg_cmd_craft_omqt is_fun ulong to int
+qt = new uchar 176 0
+if ne zp_argc 6
+zg_err zg_e_usage
+ret 60
+end
+if not zg_load_key32 4 0
+zg_err zg_e_badkey
+ret 61
+end
+zg_derive_pub
+for i ulong 6
+put qt i get zg_t_omqt_magic i
+end
+if eq is_fun 0
+crc = zg_craft_bridge_omqt qt
+if ne crc 0
+ret crc
+end
+else
+zg_craft_funnel_omqt qt
+end
+pl2 = zg_arg_p2 5
+if not zg_write_p2_raw qt 176 420
+zg_err zg_e_io
+ret 66
+end
+put zg_on 0 0
+zg_ot zg_m_cqt_ok
+for k ulong get zg_p2l 0 bound 4096
+zg_ob get zg_p2 k
+end
 zg_ob 10
 zg_oflush 1
 ret 0
@@ -1025,6 +1261,129 @@ if or eq mgen 0 ne zg_omrc_u64 264 mgen
 ret false
 end
 ret zg_verify_omrc_sig
+end
+
+fn zg_omin_u32 off ulong to ulong
+b0 = ulong get zg_omin off
+b1 = shl ulong get zg_omin add off 1 8
+b2 = shl ulong get zg_omin add off 2 16
+b3 = shl ulong get zg_omin add off 3 24
+ret or or b0 b1 or b2 b3
+end
+
+fn zg_omin_u64 off ulong to ulong
+r = ulong 0
+for i ulong 8
+r = or r shl ulong get zg_omin add off i mul i 8
+end
+ret r
+end
+
+fn zg_omrc_intent_zero to bool
+for i ulong 32
+if ne get zg_omrc add 16 i 0
+ret false
+end
+end
+ret true
+end
+
+fn zg_verify_omin_mem to bool
+for i ulong 6
+if ne get zg_omin i get zg_t_omin_magic i
+ret false
+end
+end
+if or ne get zg_omin 6 0 ne get zg_omin 7 0
+ret false
+end
+if ne zg_omin_u32 8 1
+ret false
+end
+if eq zg_omin_u32 12 0
+ret false
+end
+if eq zg_omin_u64 160 0
+ret false
+end
+for j ulong 48
+if ne get zg_omin add 176 j 0
+ret false
+end
+end
+dl = len zg_t_omin_seal
+for k ulong dl bound 32
+put sh_dat k get zg_t_omin_seal k
+end
+put sh_dat dl 0
+base = add dl 1
+for m ulong 224
+put sh_dat add base m get zg_omin m
+end
+sh_all add base 224
+for n ulong 32
+if ne get zg_omin add 224 n get sh_dig n
+ret false
+end
+end
+ret true
+end
+
+fn zg_check_omrc_against_omin lu ulong to bool
+if not zg_verify_omin_mem
+ret false
+end
+for i ulong 256
+put sh_dat i get zg_omin i
+end
+sh_all 256
+for j ulong 32
+if ne get zg_omrc add 16 j get sh_dig j
+ret false
+end
+end
+req_mask = zg_omin_u64 112
+hit_mask = zg_omrc_u64 272
+if ne and hit_mask req_mask req_mask
+ret false
+end
+if lt zg_omrc_u64 256 zg_omin_u64 160
+ret false
+end
+if lt zg_omrc_u64 280 zg_omin_u64 120
+ret false
+end
+max_p99 = zg_omin_u64 128
+if gt zg_omrc_u64 288 max_p99
+ret false
+end
+if and gt max_p99 0 gt lu max_p99
+ret false
+end
+if gt zg_omrc_u64 296 zg_omin_u64 136
+ret false
+end
+if gt zg_omrc_u64 304 zg_omin_u64 144
+ret false
+end
+if gt zg_omrc_u64 312 zg_omin_u64 152
+ret false
+end
+ret true
+end
+
+fn zg_verify_atom_intent_budget omrc_ok bool lu ulong to bool
+if not omrc_ok
+ret true
+end
+ho = get zg_has_omin 0
+if eq ho 2
+ret false
+end
+if eq ho 0
+ret zg_omrc_intent_zero
+end
+ret zg_check_omrc_against_omin lu
 end
 
 fn zg_cmd_admit to int
