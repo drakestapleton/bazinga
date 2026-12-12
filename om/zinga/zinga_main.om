@@ -1,0 +1,89 @@
+note zinga_main.om: Consolidated Pure-OM-2 Bazinga (zinga) CLI inside interplane-native.
+
+text zg_c_keygen "keygen"
+text zg_c_init "init"
+text zg_c_grant "grant"
+text zg_c_revoke "revoke"
+text zg_c_admit "admit"
+text zg_c_verify "verify"
+text zg_c_merge "merge"
+text zg_c_derive "derive-lakefile"
+text zg_c_serve "serve"
+text zg_c_sync "sync"
+text zg_c_serve_udp "serve-udp"
+text zg_c_sync_udp "sync-udp"
+text zg_c_wake "wake"
+text zg_c_export "export-git"
+
+fn zg_cmd_eq a view uchar * n ulong b view uchar * to bool
+if ne n len b
+ret false
+end
+for i ulong n bound 64
+if ne get a i get b i
+ret false
+end
+end
+ret true
+end
+
+fn main to int
+cmd = new uchar 64 0
+if not zp_init
+ret 66
+end
+if lt zp_argc 2
+zg_err zg_e_usage
+ret 60
+end
+cl = zp_argread 1 cmd 63
+if or le cl 0 ge cl 63
+zg_err zg_e_usage
+ret 60
+end
+uc = ulong cl
+if zg_cmd_eq cmd uc zg_c_keygen
+ret zg_cmd_keygen
+end
+if zg_cmd_eq cmd uc zg_c_init
+ret zg_cmd_init
+end
+if zg_cmd_eq cmd uc zg_c_grant
+ret zg_cmd_grant_revoke 0
+end
+if zg_cmd_eq cmd uc zg_c_revoke
+ret zg_cmd_grant_revoke 1
+end
+if zg_cmd_eq cmd uc zg_c_admit
+ret zg_cmd_admit
+end
+if zg_cmd_eq cmd uc zg_c_verify
+ret zg_cmd_verify
+end
+if zg_cmd_eq cmd uc zg_c_merge
+ret zg_cmd_merge
+end
+if zg_cmd_eq cmd uc zg_c_derive
+ret zg_cmd_derive_lakefile
+end
+if zg_cmd_eq cmd uc zg_c_serve
+ret zg_cmd_serve
+end
+if zg_cmd_eq cmd uc zg_c_sync
+ret zg_cmd_sync
+end
+if zg_cmd_eq cmd uc zg_c_serve_udp
+ret zg_cmd_serve_udp
+end
+if zg_cmd_eq cmd uc zg_c_sync_udp
+ret zg_cmd_sync_udp
+end
+if zg_cmd_eq cmd uc zg_c_wake
+ret zg_cmd_wake
+end
+if zg_cmd_eq cmd uc zg_c_export
+ret zg_cmd_export_git
+end
+zg_err zg_e_usage
+ret 60
+end

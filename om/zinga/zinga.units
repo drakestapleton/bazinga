@@ -1,0 +1,14 @@
+crypto/sha256.om
+crypto/sha512.om
+crypto/ed25519.om
+crypto/ed_sign.om
+zinga/zinga_defs.om
+zinga/zinga_plat_linux.om
+zinga/zinga_io.om
+zinga/zinga_store.om
+zinga/zinga_merge.om
+zinga/zinga_derive.om
+zinga/zinga_net.om
+zinga/zinga_udp.om
+zinga/zinga_export.om
+zinga/zinga_main.om

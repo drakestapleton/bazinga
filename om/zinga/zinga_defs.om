@@ -1,0 +1,86 @@
+note zinga_defs.om: Shared fixed-size globals and read-only texts for Pure-OM-2 Bazinga (zinga).
+note Dynamic/arena buffers (zg_buf, zg_obuf, zg_seg, zg_gpk, zg_gact, zg_m0..m2, zg_dn, zg_do, zg_ublob, zg_useg)
+note are declared in zinga_plat_linux.om (enlarge) or zinga_plat_macos.om (Mach-O zero-fill BSS).
+
+global zg_bn ulong 1
+global zg_on ulong 1
+global zg_segn ulong 1
+
+global zg_p1 uchar 4096
+global zg_p1l ulong 1
+global zg_p2 uchar 4096
+global zg_p2l ulong 1
+global zg_p3 uchar 4096
+global zg_p3l ulong 1
+
+global zg_hdr uchar 256
+global zg_omrc uchar 512
+global zg_seed uchar 32
+global zg_pub uchar 32
+global zg_pub2 uchar 32
+global zg_sig uchar 64
+global zg_prev uchar 32
+global zg_ahash uchar 32
+global zg_phash uchar 32
+global zg_hotpk uchar 32
+global zg_coldpk uchar 32
+
+global zg_gcnt ulong 1
+global zg_stat ulong 4
+
+global zg_pkt uchar 8192
+global zg_pkl ulong 1
+global zg_env uchar 512
+global zg_envl ulong 1
+global zg_wst uchar 8
+
+global zg_whdr uchar 96
+global zg_wchunk uchar 65536
+global zg_sin uchar 16
+global zg_ip uchar 4
+global zg_lip uchar 4
+global zg_lport ulong 1
+global zg_upkt uchar 1200
+
+global zg_ub_hash uchar 32
+global zg_ub_tot ulong 1
+global zg_ub_got ulong 1
+global zg_us_base ulong 1
+global zg_us_tot ulong 1
+global zg_us_got ulong 1
+
+global zg_rfront uchar 32
+global zg_rlen ulong 1
+global zg_rrec ulong 1
+global zg_rprom ulong 1
+
+global zg_ml ulong 3
+global zg_ps ulong 3
+global zg_pe ulong 3
+global zg_ns ulong 3
+global zg_nn ulong 3
+global zg_tp ulong 3
+global zg_kk ulong 3
+global zg_bad ulong 1
+
+global zg_dnl ulong 1
+global zg_dnc ulong 1
+
+text zg_t_magic "OMZG01"
+text zg_t_dom "OMZG01-SIG-V1"
+text zg_t_omrc_magic "OMRC01"
+text zg_t_omrc_seal "OMRC01_SEAL_V1"
+text zg_t_omrc_sig "OMRC01_SIG_V1"
+text zg_t_wmagic "OMZGW1"
+text zg_t_umagic "OMZGU1"
+text zg_t_wk96 "OMZG96"
+text zg_t_seg "/zinga.seg"
+text zg_t_segtmp "/zinga.seg.tmp"
+text zg_t_blobs "/blobs"
+text zg_t_blobs_s "/blobs/"
+text zg_t_front "/frontier.sha256"
+text zg_t_devnull "/dev/null"
+text zg_t_epath "PATH=/usr/bin:/bin"
+text zg_t_top "top"
+text zg_t_conf "conflict "
+text zg_lf_ext ".lean"

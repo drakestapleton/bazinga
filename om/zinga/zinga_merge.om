@@ -1,0 +1,308 @@
+note zinga_merge.om: Consolidated cap-free T2 declaration-keyed 3-way merger (from C-0001/p2/bazinga.om).
+note Supports .om (fn <name>) and .lean (theorem/lemma/def/structure/inductive <name>) declarations.
+note Dynamic growable buffers (zg_m0, zg_m1, zg_m2): zero 64 KiB hard cap.
+note Exit 0: merged output on stdout. Exit 10: conflict lines on stdout. Exit 20: unsupported shape (T3, fail closed).
+
+text zg_kw_fn "fn "
+text zg_kw_thm "theorem "
+text zg_kw_lem "lemma "
+text zg_kw_def "def "
+text zg_kw_str "structure "
+text zg_kw_ind "inductive "
+
+fn zg_mbyte f ulong i ulong to uchar
+if eq f 0
+ret get zg_m0 i
+end
+if eq f 1
+ret get zg_m1 i
+end
+ret get zg_m2 i
+end
+
+fn zg_mload f ulong arg_idx ulong to bool
+n = zg_load_arg arg_idx
+if lt n 0
+ret false
+end
+un = ulong n
+if not zp_ensure_m f un
+exit 63
+end
+if eq f 0
+for i ulong un bound 9223372036854775807
+put zg_m0 i get zg_buf i
+end
+else
+if eq f 1
+for i ulong un bound 9223372036854775807
+put zg_m1 i get zg_buf i
+end
+else
+for i ulong un bound 9223372036854775807
+put zg_m2 i get zg_buf i
+end
+end
+end
+put zg_ml f un
+ret true
+end
+
+fn zg_mfindnl f ulong to ulong
+i = get zg_ps f
+m = get zg_ml f
+while lt i m bound 9223372036854775807
+c = zg_mbyte f i
+if or eq c 10 eq c 13
+ret i
+end
+i = add i 1
+end
+ret i
+end
+
+fn zg_mhas f ulong to ulong
+e = zg_mfindnl f
+put zg_pe f e
+if lt e get zg_ml f
+ret 1
+end
+ret 0
+end
+
+fn zg_mnext f ulong to void
+e = get zg_pe f
+n = add e 1
+if eq zg_mbyte f e 13
+if lt n get zg_ml f
+if eq zg_mbyte f n 10
+n = add n 1
+end
+end
+end
+put zg_ps f n
+end
+
+fn zg_misws c uchar to bool
+if or eq c 32 and ge c 9 le c 13
+ret true
+end
+if and ge c 28 le c 31
+ret true
+end
+ret false
+end
+
+fn zg_mprefix f ulong s ulong e ulong kw view uchar * to ulong
+kl = len kw
+if lt sub e s kl
+ret 0
+end
+for i ulong kl bound 32
+if ne zg_mbyte f add s i get kw i
+ret 0
+end
+end
+ret kl
+end
+
+fn zg_mkeyline f ulong to void
+s = get zg_ps f
+e = get zg_pe f
+kl = zg_mprefix f s e zg_kw_fn
+if eq kl 0
+kl = zg_mprefix f s e zg_kw_thm
+end
+if eq kl 0
+kl = zg_mprefix f s e zg_kw_lem
+end
+if eq kl 0
+kl = zg_mprefix f s e zg_kw_def
+end
+if eq kl 0
+kl = zg_mprefix f s e zg_kw_str
+end
+if eq kl 0
+kl = zg_mprefix f s e zg_kw_ind
+end
+if gt kl 0
+a = add s kl
+while lt a e bound 9223372036854775807
+if zg_misws zg_mbyte f a
+a = add a 1
+else
+break
+end
+end
+b = a
+while lt b e bound 9223372036854775807
+c = zg_mbyte f b
+if or zg_misws c or eq c 58 or eq c 40 eq c 123
+break
+end
+b = add b 1
+end
+if gt b a
+put zg_tp f 0
+put zg_ns f a
+put zg_nn f sub b a
+put zg_kk f 0
+end
+end
+end
+
+fn zg_mnlen f ulong to ulong
+if eq get zg_tp f 1
+ret len zg_t_top
+end
+ret get zg_nn f
+end
+
+fn zg_mnbyte f ulong i ulong to uchar
+if eq get zg_tp f 1
+ret get zg_t_top i
+end
+ret zg_mbyte f add get zg_ns f i
+end
+
+fn zg_mkeyeq f ulong g ulong to ulong
+if ne get zg_kk f get zg_kk g
+ret 0
+end
+n = zg_mnlen f
+if ne n zg_mnlen g
+ret 0
+end
+for i ulong n bound 9223372036854775807
+if ne zg_mnbyte f i zg_mnbyte g i
+ret 0
+end
+end
+ret 1
+end
+
+fn zg_mlineeq f ulong g ulong to ulong
+a = get zg_ps f
+b = get zg_ps g
+n = sub get zg_pe f a
+if ne n sub get zg_pe g b
+ret 0
+end
+for i ulong n bound 9223372036854775807
+if ne zg_mbyte f add a i zg_mbyte g add b i
+ret 0
+end
+end
+ret 1
+end
+
+fn zg_misend f ulong to bool
+s = get zg_ps f
+if ne sub get zg_pe f s 3
+ret false
+end
+if and and eq zg_mbyte f s 101 eq zg_mbyte f add s 1 110 eq zg_mbyte f add s 2 100
+ret true
+end
+ret false
+end
+
+fn zg_memitline f ulong to void
+s = get zg_ps f
+for i ulong sub get zg_pe f s bound 9223372036854775807
+zg_ob zg_mbyte f add s i
+end
+zg_ob 10
+end
+
+fn zg_memitconf ln ulong to void
+zg_ot zg_t_conf
+for i ulong zg_mnlen 0 bound 9223372036854775807
+zg_ob zg_mnbyte 0 i
+end
+zg_ob 35
+zg_odec get zg_kk 0
+zg_ob 32
+zg_odec ln
+zg_ob 10
+end
+
+fn zg_mwalk mode ulong to ulong
+for f ulong 3
+put zg_ps f 0
+put zg_tp f 1
+put zg_kk f 0
+end
+put zg_bad 0 0
+conf = ulong 0
+ln = ulong 0
+while true bound 9223372036854775807
+cnt = add add zg_mhas 0 zg_mhas 1 zg_mhas 2
+if eq cnt 0
+break
+end
+if ne cnt 3
+put zg_bad 0 1
+ret 0
+end
+for g ulong 3
+zg_mkeyline g
+end
+if ne add zg_mkeyeq 0 1 zg_mkeyeq 0 2 2
+put zg_bad 0 1
+ret 0
+end
+ln = add ln 1
+if or eq zg_mlineeq 1 2 1 eq zg_mlineeq 2 0 1
+if eq mode 2
+zg_memitline 1
+end
+else
+if eq zg_mlineeq 1 0 1
+if eq mode 2
+zg_memitline 2
+end
+else
+conf = add conf 1
+if eq mode 1
+zg_memitconf ln
+end
+end
+end
+for h ulong 3
+put zg_kk h add get zg_kk h 1
+if zg_misend h
+put zg_tp h 1
+put zg_kk h 0
+end
+zg_mnext h
+end
+end
+ret conf
+end
+
+fn zg_cmd_merge to int
+if ne zp_argc 5
+zg_err zg_e_usage
+ret 60
+end
+for f ulong 3
+if not zg_mload f add f 2
+zg_err zg_e_io
+ret 62
+end
+end
+conf = zg_mwalk 0
+if eq get zg_bad 0 1
+ret 20
+end
+put zg_on 0 0
+if gt conf 0
+z1 = zg_mwalk 1
+zg_oflush 1
+ret 10
+end
+z2 = zg_mwalk 2
+zg_oflush 1
+ret 0
+end

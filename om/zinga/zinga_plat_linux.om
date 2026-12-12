@@ -1,0 +1,563 @@
+note zinga_plat_linux.om: Linux AArch64 platform layer (growable enlarge arenas + Linux syscalls).
+
+global zg_buf uchar *
+global zg_obuf uchar *
+global zg_seg uchar *
+global zg_gpk uchar *
+global zg_gact uchar *
+global zg_m0 uchar *
+global zg_m1 uchar *
+global zg_m2 uchar *
+global zg_dn uchar *
+global zg_do ulong *
+global zg_ublob uchar *
+global zg_useg uchar *
+
+note --- dynamic arena growth helpers (zero hard caps on Linux) ---
+fn zp_ensure_buf need ulong to bool
+if lt len zg_buf need
+cap = add mul need 2 8192
+z = enlarge zg_buf cap
+ret eq z 0
+end
+ret true
+end
+
+fn zp_ensure_obuf need ulong to bool
+if lt len zg_obuf need
+cap = add mul need 2 4096
+z = enlarge zg_obuf cap
+ret eq z 0
+end
+ret true
+end
+
+fn zp_ensure_seg need ulong to bool
+if lt len zg_seg need
+cap = add mul need 2 8192
+z = enlarge zg_seg cap
+ret eq z 0
+end
+ret true
+end
+
+fn zp_ensure_gpk need ulong to bool
+if lt len zg_gpk need
+cap = add mul need 2 1024
+z = enlarge zg_gpk cap
+ret eq z 0
+end
+ret true
+end
+
+fn zp_ensure_gact need ulong to bool
+if lt len zg_gact need
+cap = add mul need 2 64
+z = enlarge zg_gact cap
+ret eq z 0
+end
+ret true
+end
+
+fn zp_ensure_m f ulong need ulong to bool
+if eq f 0
+if lt len zg_m0 need
+cap0 = add mul need 2 4096
+z0 = enlarge zg_m0 cap0
+ret eq z0 0
+end
+ret true
+end
+if eq f 1
+if lt len zg_m1 need
+cap1 = add mul need 2 4096
+z1 = enlarge zg_m1 cap1
+ret eq z1 0
+end
+ret true
+end
+if lt len zg_m2 need
+cap2 = add mul need 2 4096
+z2 = enlarge zg_m2 cap2
+ret eq z2 0
+end
+ret true
+end
+
+fn zp_ensure_dn need ulong to bool
+if lt len zg_dn need
+cap = add mul need 2 4096
+z = enlarge zg_dn cap
+ret eq z 0
+end
+ret true
+end
+
+fn zp_ensure_do need ulong to bool
+if lt len zg_do need
+cap = add mul need 2 256
+z = enlarge zg_do cap
+ret eq z 0
+end
+ret true
+end
+
+fn zp_ensure_ublob need ulong to bool
+if lt len zg_ublob need
+cap = add mul need 2 8192
+z = enlarge zg_ublob cap
+ret eq z 0
+end
+ret true
+end
+
+fn zp_ensure_useg need ulong to bool
+if lt len zg_useg need
+cap = add mul need 2 8192
+z = enlarge zg_useg cap
+ret eq z 0
+end
+ret true
+end
+
+note --- lifecycle & CLI ---
+fn zp_init to bool
+ret true
+end
+
+fn zp_argc to ulong
+n = argcnt
+ret ulong n
+end
+
+fn zp_argread idx ulong dst edit uchar * cap ulong to long
+r = argread idx dst 0 cap
+ret r
+end
+
+fn zp_argread_p1 idx ulong cap ulong to long
+r = argread idx zg_p1 0 cap
+ret r
+end
+
+fn zp_argread_p2 idx ulong cap ulong to long
+r = argread idx zg_p2 0 cap
+ret r
+end
+
+fn zp_argread_p3 idx ulong cap ulong to long
+r = argread idx zg_p3 0 cap
+ret r
+end
+
+note --- RNG & filesystem ---
+fn zp_random32 dst edit uchar 32 to bool
+r = random dst 0 32 0
+ret eq r 32
+end
+
+fn zp_open_rd_p2 to long
+fd = fopen zg_p2 0 get zg_p2l 0 0 0
+ret fd
+end
+
+fn zp_open_wtrunc_p2 mode int to long
+fd = fopen zg_p2 0 get zg_p2l 0 577 mode
+ret fd
+end
+
+fn zp_open_append_p2 to long
+fd = fopen zg_p2 0 get zg_p2l 0 1089 420
+ret fd
+end
+
+fn zp_close fd int to long
+rc = fclose fd
+ret rc
+end
+
+fn zp_fsync fd int to long
+rc = fsync fd
+ret rc
+end
+
+fn zp_read_wchunk fd int want ulong to long
+w = want
+if gt w 65536
+w = 65536
+end
+r = long 0
+for st ulong 32
+r = read fd zg_wchunk 0 w
+if ne r -4
+break
+end
+end
+ret r
+end
+
+fn zp_write_wchunk fd int off ulong n ulong to long
+if gt add off n 65536
+ret -1
+end
+r = long 0
+for st ulong 32
+r = write fd zg_wchunk off n
+if ne r -4
+break
+end
+end
+ret r
+end
+
+fn zp_mkdir_p1 to bool
+rc = makedir zg_p1 0 get zg_p1l 0 493
+ret or eq rc 0 eq rc -17
+end
+
+fn zp_mkdir_p2 to bool
+rc = makedir zg_p2 0 get zg_p2l 0 493
+ret or eq rc 0 eq rc -17
+end
+
+fn zp_rename_p2_p3 to bool
+pr = new uchar 8200 0
+la = get zg_p2l 0
+lb = get zg_p3l 0
+if or eq la 0 eq lb 0
+ret false
+end
+if gt add add la lb 6 8200
+ret false
+end
+put pr 0 2
+put pr 1 0
+put pr 2 uchar and la 255
+put pr 3 uchar and shr la 8 255
+for i ulong la bound 4096
+put pr add 4 i get zg_p2 i
+end
+e1 = add 4 la
+put pr e1 uchar and lb 255
+put pr add e1 1 uchar and shr lb 8 255
+for i ulong lb bound 4096
+put pr add add e1 2 i get zg_p3 i
+end
+e2 = add add e1 2 lb
+rs = renames pr 0 e2 0
+ret eq rs 0
+end
+
+fn zp_dir_exists_p2 to bool
+fd = fopen zg_p2 0 get zg_p2l 0 16384 0
+if lt fd 0
+ret false
+end
+xc = fclose int fd
+ret true
+end
+
+note --- directory scan for *.lean into zg_dn/zg_do ---
+fn zp_dn_push c uchar to void
+n = get zg_dnl 0
+if not zp_ensure_dn add n 1
+exit 63
+end
+put zg_dn n c
+put zg_dnl 0 add n 1
+end
+
+fn zp_do_push off ulong to void
+cnt = get zg_dnc 0
+if not zp_ensure_do add cnt 1
+exit 63
+end
+put zg_do cnt off
+put zg_dnc 0 add cnt 1
+end
+
+fn zp_has_lean bf view uchar * s ulong n ulong to bool
+if le n 5
+ret false
+end
+base = sub add s n 5
+for i ulong 5
+if ne get bf add base i get zg_lf_ext i
+ret false
+end
+end
+ret true
+end
+
+fn zp_dents_chunk bf view uchar * n ulong to void
+off = ulong 0
+while lt off n bound 9223372036854775807
+if gt add off 20 n
+break
+end
+recl = or ulong get bf add off 16 shl ulong get bf add off 17 8
+if lt recl 20
+break
+end
+if gt add off recl n
+break
+end
+ns = add off 19
+nl = ulong 0
+while lt add ns nl add off recl bound 4096
+if eq get bf add ns nl 0
+break
+end
+nl = add nl 1
+end
+if zp_has_lean bf ns nl
+stem = sub nl 5
+zp_do_push get zg_dnl 0
+for i ulong stem bound 4096
+zp_dn_push get bf add ns i
+end
+zp_dn_push 0
+end
+off = add off recl
+end
+end
+
+fn zp_scan_lean_dir dir_p view uchar * to bool
+bf = new uchar 32768 0
+fd = fopen dir_p 0 len dir_p 16384 0
+if lt fd 0
+ret false
+end
+put zg_dnl 0 0
+put zg_dnc 0 0
+kr = long 0
+while true bound 9223372036854775807
+kr = getdnts int fd bf 0 32768
+if le kr 0
+break
+end
+zp_dents_chunk part bf 0 ulong kr ulong kr
+end
+xc = fclose int fd
+ret ge kr 0
+end
+
+note --- process exec ---
+fn zp_run_pkt to bool
+pid = fork
+if lt pid 0
+ret false
+end
+if eq pid 0
+fdn = fopen zg_t_devnull 0 len zg_t_devnull 2 0
+if ge fdn 0
+d0 = dupfd int fdn 0 0
+d1 = dupfd int fdn 1 0
+d2 = dupfd int fdn 2 0
+end
+xe = execenv zg_pkt 0 get zg_pkl 0 zg_env 0 get zg_envl 0
+exit 127
+end
+rw = long 0
+while true bound 9223372036854775807
+rw = waitpid int pid zg_wst 0 4 0
+if eq rw -4
+continue
+end
+break
+end
+if ne rw pid
+ret false
+end
+st0 = or ulong get zg_wst 0 shl ulong get zg_wst 1 8
+st1 = or shl ulong get zg_wst 2 16 shl ulong get zg_wst 3 24
+ret eq or st0 st1 0
+end
+
+note --- sockets & wait ---
+fn zp_sock_tcp to long
+fd = socknew 2 1 0
+ret fd
+end
+
+fn zp_sock_udp to long
+fd = socknew 2 2 0
+ret fd
+end
+
+fn zp_sock_reuse fd int want_port ulong to void
+opt = new uchar 4 0
+put opt 0 1
+r1 = sockopt fd 1 2 opt 0 4
+if eq want_port 1
+r2 = sockopt fd 1 15 opt 0 4
+end
+end
+
+fn zp_fill_sin ip_any ulong port ulong to void
+for i ulong 16
+put zg_sin i 0
+end
+put zg_sin 0 2
+put zg_sin 2 uchar and shr port 8 255
+put zg_sin 3 uchar and port 255
+if eq ip_any 0
+for j ulong 4
+put zg_sin add 4 j get zg_ip j
+end
+end
+end
+
+fn zp_bind_in fd int ip_any ulong port ulong to long
+zp_fill_sin ip_any port
+r = bind fd zg_sin 0 16
+ret r
+end
+
+fn zp_connect_in fd int port ulong to long
+zp_fill_sin 0 port
+r = connect fd zg_sin 0 16
+ret r
+end
+
+fn zp_listen fd int backlog int to long
+r = listen fd backlog
+ret r
+end
+
+fn zp_accept fd int to long
+r = long 0
+for st ulong 32
+r = accept fd 0
+if ne r -4
+break
+end
+end
+ret r
+end
+
+fn zp_sockname_in fd int to bool
+for i ulong 16
+put zg_sin i 0
+end
+r = sockname fd zg_sin 0 16
+if lt r 16
+ret false
+end
+for j ulong 4
+put zg_lip j get zg_sin add 4 j
+end
+p = or shl ulong get zg_sin 2 8 ulong get zg_sin 3
+put zg_lport 0 p
+ret gt p 0
+end
+
+fn zp_send_whdr fd int off ulong n ulong to long
+r = long 0
+for st ulong 32
+r = send fd zg_whdr off n 16384
+if ne r -4
+break
+end
+end
+ret r
+end
+
+fn zp_recv_whdr fd int off ulong n ulong to long
+r = long 0
+for st ulong 32
+r = recv fd zg_whdr off n 0
+if ne r -4
+break
+end
+end
+ret r
+end
+
+fn zp_send_wchunk fd int off ulong n ulong to long
+r = long 0
+for st ulong 32
+r = send fd zg_wchunk off n 16384
+if ne r -4
+break
+end
+end
+ret r
+end
+
+fn zp_recv_wchunk fd int cap ulong to long
+r = long 0
+for st ulong 32
+r = recv fd zg_wchunk 0 cap 0
+if ne r -4
+break
+end
+end
+ret r
+end
+
+fn zp_send_upkt fd int n ulong to long
+r = long 0
+for st ulong 32
+r = send fd zg_upkt 0 n 16384
+if ne r -4
+break
+end
+end
+ret r
+end
+
+fn zp_recv_upkt fd int cap ulong to long
+r = long 0
+for st ulong 32
+r = recv fd zg_upkt 0 cap 0
+if ne r -4
+break
+end
+end
+ret r
+end
+
+fn zp_wait_read fd int timeout_ms ulong to long
+tns = mul timeout_ms 1000000
+r = long 0
+for st ulong 16
+r = waitio fd 1 long tns
+if ne r -4
+break
+end
+end
+ret r
+end
+
+fn zp_udp_reply lfd int srv_port ulong rip view uchar 4 rport ulong n ulong to bool
+sa = new uchar 16 0
+rfd = socknew 2 2 0
+if lt rfd 0
+ret false
+end
+zp_sock_reuse int rfd 1
+zp_fill_sin 1 srv_port
+br = bind int rfd zg_sin 0 16
+if ne br 0
+xc = fclose int rfd
+ret false
+end
+for i ulong 16
+put sa i 0
+end
+put sa 0 2
+put sa 2 uchar and shr rport 8 255
+put sa 3 uchar and rport 255
+for j ulong 4
+put sa add 4 j get rip j
+end
+cr = connect int rfd sa 0 16
+if ne cr 0
+xc2 = fclose int rfd
+ret false
+end
+nw = send int rfd zg_upkt 0 n 16384
+xc3 = fclose int rfd
+ret eq nw long n
+end

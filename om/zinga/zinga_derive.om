@@ -1,0 +1,106 @@
+note zinga_derive.om: Deterministic derived-manifest generator (derive-lakefile).
+note Scans <proofs_dir> for *.lean modules via zp_scan_lean_dir, sorts canonically in memory,
+note and writes deterministic lakefile.toml into zg_obuf so parallel agents never conflict.
+
+text zg_lf_h1 "name = \""
+text zg_lf_h2 "\"\nversion = \"0.1.0\"\ndefaultTargets = [\n"
+text zg_lf_t1 "  \""
+text zg_lf_t2 "\",\n"
+text zg_lf_t3 "]\n\n"
+text zg_lf_l1 "[[lean_lib]]\nname = \""
+text zg_lf_l2 "\"\nsrcDir = \"proofs\"\n\n"
+
+fn zg_d_less a ulong b ulong to bool
+i = ulong 0
+while true bound 4096
+ca = get zg_dn add a i
+cb = get zg_dn add b i
+if ne ca cb
+ret lt ca cb
+end
+if eq ca 0
+ret false
+end
+i = add i 1
+end
+ret false
+end
+
+fn zg_d_sort to void
+cnt = get zg_dnc 0
+ia = ulong 1
+while lt ia cnt bound 9223372036854775807
+cur = get zg_do ia
+ib = ia
+while gt ib 0 bound 9223372036854775807
+if not zg_d_less cur get zg_do sub ib 1
+break
+end
+put zg_do ib get zg_do sub ib 1
+ib = sub ib 1
+end
+put zg_do ib cur
+ia = add ia 1
+end
+end
+
+fn zg_d_emit_name off ulong to void
+i = ulong 0
+while true bound 4096
+c = get zg_dn add off i
+if eq c 0
+break
+end
+zg_ob c
+i = add i 1
+end
+end
+
+fn zg_derive_into_obuf rnm view uchar * dir_p view uchar * to bool
+if not zp_scan_lean_dir dir_p
+ret false
+end
+zg_d_sort
+put zg_on 0 0
+zg_ot zg_lf_h1
+zg_ot rnm
+zg_ot zg_lf_h2
+cnt = get zg_dnc 0
+for i ulong cnt bound 9223372036854775807
+zg_ot zg_lf_t1
+zg_d_emit_name get zg_do i
+zg_ot zg_lf_t2
+end
+zg_ot zg_lf_t3
+for i ulong cnt bound 9223372036854775807
+zg_ot zg_lf_l1
+zg_d_emit_name get zg_do i
+zg_ot zg_lf_l2
+end
+ret true
+end
+
+fn zg_cmd_derive_lakefile to int
+rnm = new uchar 256 0
+dirp = new uchar 4096 0
+if ne zp_argc 4
+zg_err zg_e_usage
+ret 60
+end
+rl = zp_argread 2 rnm 255
+if or le rl 0 ge rl 255
+zg_err zg_e_usage
+ret 60
+end
+dl = zp_argread 3 dirp 4095
+if or le dl 0 ge dl 4095
+zg_err zg_e_usage
+ret 60
+end
+if not zg_derive_into_obuf part rnm 0 ulong rl part dirp 0 ulong dl
+zg_err zg_e_io
+ret 62
+end
+zg_oflush 1
+ret 0
+end

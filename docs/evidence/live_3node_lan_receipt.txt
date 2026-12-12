@@ -1,0 +1,19 @@
+# Live 3-Node LAN Bidirectional Verification Receipt (2026-12-12)
+
+Hardware topology:
+- Node A (Workstation): DGX Spark Grace (Linux aarch64, local UDP peer)
+- Node B (Relay Hub): Raspberry Pi 5 (Linux aarch64, persistent UDP relay on port 8850, /var/lib/interplane-forge/zinga/yang on mmcblk0p1)
+- Node C (Laptop): Apple Silicon MacBook (macOS arm64, native Mach-O binary, isolated Cold Guardian + Agent .seed keys)
+
+Verified operations over direct LAN UDP :8850 (no SSH tunnels, no firewall edits):
+1. Spark admit seq=4 -> ZINGA_SYNC_PUSHED records=5 bytes=256 frontier=bf52cb37ebca9f5444b3431825a44e1164a6cd4d5592e354386ade493e7b8957 (0.102s)
+2. MacBook pull from Pi 5 relay -> ZINGA_SYNC_PULLED records=5 bytes=256 active_grants=1 frontier=bf52cb37ebca9f5444b3431825a44e1164a6cd4d5592e354386ade493e7b8957
+3. MacBook admit seq=5 (isolated mac_agent key) -> ZINGA_SYNC_PUSHED records=6 bytes=256 frontier=a8cb6f461fee6307dd11853f376d67e59518c2448507056af976134f0d2f10f5 (0.139s)
+4. Spark pull from Pi 5 relay -> ZINGA_SYNC_PULLED records=6 bytes=256 active_grants=1 frontier=a8cb6f461fee6307dd11853f376d67e59518c2448507056af976134f0d2f10f5 (0.096s)
+5. Live LAN wire tamper negative control (OMZGU1 PUSH_BLOB with zeroed SHA-256 and EVIL payload against Pi 5 :8850/udp) -> TAMPER_REPLY status=0xfe req_id=9999
+6. Final 3-node zinga verify (Spark == Pi 5 == MacBook):
+   ZINGA_VERIFY_PASS records=6 promotes=4 refusals=0 active_grants=1 frontier=a8cb6f461fee6307dd11853f376d67e59518c2448507056af976134f0d2f10f5
+
+Pi 5 durability finding:
+- Placing the relay store on Pi 5's busy /dev/sda2 OS/Docker USB volume caused >20s jbd2_log_wait_commit fsync stalls (client timeout rc=53).
+- Placing the relay store on Pi 5's /dev/mmcblk0p1 partition (/var/lib/interplane-forge/zinga/yang) preserved synchronous fsync durability while cutting round-trip sync latency to 0.096s-0.139s.

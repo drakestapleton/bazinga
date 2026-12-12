@@ -1,0 +1,8 @@
+om2
+fn alpha x ulong to ulong
+ret add x 99
+end
+
+fn beta y ulong to ulong
+ret mul y 2
+end

@@ -1,0 +1,851 @@
+note zinga_udp.om: Pure-OM-2 OMZGU1 reliable stop-and-wait UDP sync (1024B chunks, MTU <= 1100B).
+note Works identically over physical LAN UDP :8850 on Spark, Pi 5, and native MacBook Mach-O.
+
+text zg_m_usrv "ZINGA_SERVE_UDP_STOP pkts="
+
+fn zg_up_u32 off ulong to ulong
+b0 = ulong get zg_upkt off
+b1 = shl ulong get zg_upkt add off 1 8
+b2 = shl ulong get zg_upkt add off 2 16
+b3 = shl ulong get zg_upkt add off 3 24
+ret or or b0 b1 or b2 b3
+end
+
+fn zg_up_put32 off ulong v ulong to void
+for i ulong 4
+put zg_upkt add off i uchar and shr v mul i 8 255
+end
+end
+
+fn zg_up_u64 off ulong to ulong
+r = ulong 0
+for i ulong 8
+r = or r shl ulong get zg_upkt add off i mul i 8
+end
+ret r
+end
+
+fn zg_up_put64 off ulong v ulong to void
+for i ulong 8
+put zg_upkt add off i uchar and shr v mul i 8 255
+end
+end
+
+fn zg_up_chk_magic op uchar to bool
+for i ulong 6
+if ne get zg_upkt i get zg_t_umagic i
+ret false
+end
+end
+ret eq get zg_upkt 6 op
+end
+
+fn zg_up_is_wake to bool
+for i ulong 6
+if ne get zg_upkt i get zg_t_wk96 i
+ret false
+end
+end
+ret true
+end
+
+fn zg_up_put_req op uchar req_id ulong to void
+for i ulong 6
+put zg_upkt i get zg_t_umagic i
+end
+put zg_upkt 6 op
+put zg_upkt 7 0
+zg_up_put32 8 req_id
+for j ulong 4
+put zg_upkt add 12 j get zg_lip j
+end
+lp = get zg_lport 0
+put zg_upkt 16 uchar and shr lp 8 255
+put zg_upkt 17 uchar and lp 255
+put zg_upkt 18 0
+put zg_upkt 19 0
+end
+
+fn zg_up_put_rep status uchar req_id ulong to void
+for i ulong 6
+put zg_upkt i get zg_t_umagic i
+end
+put zg_upkt 6 status
+put zg_upkt 7 0
+zg_up_put32 8 req_id
+end
+
+fn zg_write_p2_ublob n ulong mode int to bool
+fd = zp_open_wtrunc_p2 mode
+if lt fd 0
+ret false
+end
+i = ulong 0
+while lt i n bound 9223372036854775807
+c = sub n i
+if gt c 65536
+c = 65536
+end
+for j ulong c bound 65536
+put zg_wchunk j get zg_ublob add i j
+end
+if not zg_write_wchunk_all int fd c
+xc = zp_close int fd
+ret false
+end
+i = add i c
+end
+rs = zp_fsync int fd
+xc2 = zp_close int fd
+ret and eq rs 0 eq xc2 0
+end
+
+fn zg_u_lan_ok rip view uchar 4 rport ulong to bool
+if or eq rport 0 gt rport 65535
+ret false
+end
+a = get rip 0
+b = get rip 1
+if or eq a 127 eq a 10
+ret true
+end
+ret and eq a 192 eq b 168
+end
+
+fn zg_usrv_send_code lfd int srv_port ulong req_id ulong code uchar to void
+rip = new uchar 4 0
+for j ulong 4
+put rip j get zg_upkt add 12 j
+end
+rp = or shl ulong get zg_upkt 16 8 ulong get zg_upkt 17
+zg_up_put_rep code req_id
+ok = zp_udp_reply lfd srv_port rip rp 12
+end
+
+fn zg_usrv_get_head lfd int srv_port ulong req_id ulong to void
+rip = new uchar 4 0
+for j ulong 4
+put rip j get zg_upkt add 12 j
+end
+rp = or shl ulong get zg_upkt 16 8 ulong get zg_upkt 17
+sn = zg_local_head 0
+if lt sn 0
+zg_up_put_rep 254 req_id
+ok = zp_udp_reply lfd srv_port rip rp 12
+ret
+end
+zg_up_put_rep 129 req_id
+zg_up_put64 12 ulong sn
+zg_up_put64 20 get zg_stat 0
+for i ulong 32
+put zg_upkt add 28 i get zg_prev i
+end
+ok2 = zp_udp_reply lfd srv_port rip rp 60
+end
+
+fn zg_usrv_get_seg lfd int srv_port ulong req_id ulong rlen ulong to void
+rip = new uchar 4 0
+for j ulong 4
+put rip j get zg_upkt add 12 j
+end
+rp = or shl ulong get zg_upkt 16 8 ulong get zg_upkt 17
+if lt rlen 28
+zg_up_put_rep 254 req_id
+ok = zp_udp_reply lfd srv_port rip rp 12
+ret
+end
+off = zg_up_u64 20
+sn = zg_local_head 0
+if or lt sn 0 gt off ulong sn
+zg_up_put_rep 254 req_id
+ok2 = zp_udp_reply lfd srv_port rip rp 12
+ret
+end
+clen = sub ulong sn off
+if gt clen 1024
+clen = 1024
+end
+zg_up_put_rep 130 req_id
+zg_up_put32 12 clen
+for i ulong clen bound 1024
+put zg_upkt add 16 i get zg_seg add off i
+end
+ok3 = zp_udp_reply lfd srv_port rip rp add 16 clen
+end
+
+fn zg_usrv_send_blob_ok lfd int srv_port ulong req_id ulong off ulong bn ulong to void
+rip = new uchar 4 0
+for j ulong 4
+put rip j get zg_upkt add 12 j
+end
+rp = or shl ulong get zg_upkt 16 8 ulong get zg_upkt 17
+clen = sub bn off
+if gt clen 1024
+clen = 1024
+end
+zg_up_put_rep 131 req_id
+zg_up_put64 12 bn
+zg_up_put32 20 clen
+for i ulong clen bound 1024
+put zg_upkt add 24 i get zg_buf add off i
+end
+ok = zp_udp_reply lfd srv_port rip rp add 24 clen
+end
+
+fn zg_usrv_get_blob lfd int srv_port ulong req_id ulong rlen ulong to void
+ah = new uchar 32 0
+if lt rlen 60
+zg_usrv_send_code lfd srv_port req_id 254
+ret
+end
+for i ulong 32
+put ah i get zg_upkt add 20 i
+end
+off = zg_up_u64 52
+p1 = zg_p1_join zg_t_blobs_s
+p2 = zg_p2_app_hex32 ah
+bn = zg_load_p2
+if lt bn 0
+zg_usrv_send_code lfd srv_port req_id 255
+ret
+end
+if gt off ulong bn
+zg_usrv_send_code lfd srv_port req_id 254
+ret
+end
+zg_usrv_send_blob_ok lfd srv_port req_id off ulong bn
+end
+
+fn zg_usrv_finalize_blob ah view uchar 32 tot ulong to bool
+got = new uchar 32 0
+zg_sha_ublob tot
+for i ulong 32
+put got i get sh_dig i
+end
+if not zg_eq32 ah got
+ret false
+end
+if zg_check_blob_disk ah
+ret true
+end
+pb = zg_p1_join zg_t_blobs
+md = zp_mkdir_p2
+p1 = zg_p1_join zg_t_blobs_s
+p2 = zg_p2_app_hex32 ah
+ret zg_write_p2_ublob tot 420
+end
+
+fn zg_usrv_push_blob_chk rlen ulong to uchar
+ah = new uchar 32 0
+uh = new uchar 32 0
+if lt rlen 72
+ret 254
+end
+for i ulong 32
+put ah i get zg_upkt add 20 i
+put uh i get zg_ub_hash i
+end
+tot = zg_up_u64 52
+off = zg_up_u64 60
+clen = zg_up_u32 68
+if or or gt tot 16777216 gt clen 1024 or gt add off clen tot ne rlen add 72 clen
+ret 254
+end
+if not zp_ensure_ublob tot
+ret 254
+end
+if eq off 0
+for j ulong 32
+put zg_ub_hash j get ah j
+end
+put zg_ub_tot 0 tot
+put zg_ub_got 0 0
+else
+if or or not zg_eq32 ah uh ne tot get zg_ub_tot 0 gt off get zg_ub_got 0
+ret 254
+end
+end
+if eq off get zg_ub_got 0
+for k ulong clen bound 1024
+put zg_ublob add off k get zg_upkt add 72 k
+end
+put zg_ub_got 0 add off clen
+if eq get zg_ub_got 0 tot
+if not zg_usrv_finalize_blob ah tot
+put zg_ub_got 0 0
+put zg_ub_tot 0 0
+ret 254
+end
+end
+end
+ret 132
+end
+
+fn zg_usrv_push_seg_chk rlen ulong to uchar
+if lt rlen 48
+ret 254
+end
+base_off = zg_up_u64 20
+tot = zg_up_u64 28
+off = zg_up_u64 36
+clen = zg_up_u32 44
+if or or gt clen 1024 lt tot 256 or gt add off clen tot ne rlen add 48 clen
+ret 254
+end
+sn = zg_local_head 0
+if or lt sn 0 ne base_off ulong sn
+ret 254
+end
+if not zp_ensure_useg tot
+ret 254
+end
+if eq off 0
+put zg_us_base 0 base_off
+put zg_us_tot 0 tot
+put zg_us_got 0 0
+else
+if or or ne base_off get zg_us_base 0 ne tot get zg_us_tot 0 gt off get zg_us_got 0
+ret 254
+end
+end
+if eq off get zg_us_got 0
+for k ulong clen bound 1024
+put zg_useg add off k get zg_upkt add 48 k
+end
+put zg_us_got 0 add off clen
+end
+ret 133
+end
+
+fn zg_usrv_commit_seg rlen ulong to uchar
+if lt rlen 36
+ret 254
+end
+base_off = zg_up_u64 20
+tot = zg_up_u64 28
+sn = zg_local_head 0
+if lt sn 0
+ret 254
+end
+if and eq add base_off tot ulong sn and eq base_off get zg_us_base 0 eq tot get zg_us_tot 0
+if eq get zg_us_got 0 tot
+same = true
+for m ulong tot bound 9223372036854775807
+if ne get zg_seg add base_off m get zg_useg m
+same = false
+break
+end
+end
+if same
+ret 134
+end
+end
+end
+if ne base_off ulong sn
+ret 254
+end
+if or or ne base_off get zg_us_base 0 ne tot get zg_us_tot 0 or ne get zg_us_got 0 tot lt tot 256
+ret 254
+end
+all = add base_off tot
+if not zp_ensure_seg all
+ret 254
+end
+for k ulong tot bound 9223372036854775807
+put zg_seg add base_off k get zg_useg k
+end
+rc = zg_replay_mem all 1
+if ne rc 0
+put zg_segn 0 ulong sn
+put zg_us_got 0 0
+ret 254
+end
+if not zg_persist_seg all
+put zg_segn 0 ulong sn
+put zg_us_got 0 0
+ret 254
+end
+ret 134
+end
+
+fn zg_usrv_handle lfd int srv_port ulong rlen ulong to ulong
+rip = new uchar 4 0
+if zg_up_is_wake
+ret 0
+end
+if lt rlen 20
+ret 0
+end
+for i ulong 6
+if ne get zg_upkt i get zg_t_umagic i
+ret 0
+end
+end
+for j ulong 4
+put rip j get zg_upkt add 12 j
+end
+rp = or shl ulong get zg_upkt 16 8 ulong get zg_upkt 17
+if not zg_u_lan_ok rip rp
+ret 0
+end
+op = get zg_upkt 6
+req_id = zg_up_u32 8
+if eq op 1
+zg_usrv_get_head lfd srv_port req_id
+ret 1
+end
+if eq op 2
+zg_usrv_get_seg lfd srv_port req_id rlen
+ret 1
+end
+if eq op 3
+zg_usrv_get_blob lfd srv_port req_id rlen
+ret 1
+end
+if eq op 4
+st1 = zg_usrv_push_blob_chk rlen
+zg_usrv_send_code lfd srv_port req_id st1
+ret 1
+end
+if eq op 5
+st2 = zg_usrv_push_seg_chk rlen
+zg_usrv_send_code lfd srv_port req_id st2
+ret 1
+end
+if eq op 6
+st3 = zg_usrv_commit_seg rlen
+zg_usrv_send_code lfd srv_port req_id st3
+ret 1
+end
+zg_usrv_send_code lfd srv_port req_id 254
+ret 1
+end
+
+fn zg_cmd_serve_udp to int
+if or lt zp_argc 4 gt zp_argc 5
+zg_err zg_e_usage
+ret 60
+end
+pl = zg_arg_p1 2
+md1 = zp_mkdir_p1
+pb = zg_p1_join zg_t_blobs
+md2 = zp_mkdir_p2
+port = zg_parse_u64 3
+maxp = ulong 0
+if eq zp_argc 5
+maxp = zg_parse_u64 4
+end
+lfd = zp_sock_udp
+if lt lfd 0
+zg_err zg_e_net
+ret 50
+end
+zp_sock_reuse int lfd 1
+br = zp_bind_in int lfd 1 port
+if ne br 0
+xc = zp_close int lfd
+zg_err zg_e_net
+ret 50
+end
+donep = ulong 0
+while true bound 9223372036854775807
+if and gt maxp 0 ge donep maxp
+break
+end
+nr = zp_recv_upkt int lfd 1200
+if lt nr 0
+break
+end
+if gt nr 0
+inc = zg_usrv_handle int lfd port ulong nr
+donep = add donep inc
+end
+end
+xc2 = zp_close int lfd
+put zg_on 0 0
+zg_ot zg_m_usrv
+zg_odec donep
+zg_ob 10
+zg_oflush 1
+ret 0
+end
+
+note --- OMZGU1 client stop-and-wait ARQ ---
+fn zg_udp_rpc fd int rlen ulong req_id ulong want_st uchar to long
+tx = new uchar 1200 0
+for i ulong rlen bound 1200
+put tx i get zg_upkt i
+end
+for att ulong 8
+for j ulong rlen bound 1200
+put zg_upkt j get tx j
+end
+nw = zp_send_upkt fd rlen
+if ne nw long rlen
+ret -1
+end
+wr = zp_wait_read fd 2500
+if gt wr 0
+nr = zp_recv_upkt fd 1200
+if ge nr 12
+if and zg_up_chk_magic want_st eq zg_up_u32 8 req_id
+ret nr
+end
+if and or zg_up_chk_magic 254 zg_up_chk_magic 255 eq zg_up_u32 8 req_id
+ret -1
+end
+end
+end
+end
+ret -1
+end
+
+fn zg_ucli_get_head fd int seqp edit ulong 1 to bool
+req = get seqp 0
+put seqp 0 add req 1
+zg_up_put_req 1 req
+nr = zg_udp_rpc fd 20 req 129
+if lt nr 60
+ret false
+end
+put zg_rlen 0 zg_up_u64 12
+put zg_rrec 0 zg_up_u64 20
+for i ulong 32
+put zg_rfront i get zg_upkt add 28 i
+end
+ret true
+end
+
+fn zg_ucli_blob_save ahash view uchar 32 tot ulong to bool
+got = new uchar 32 0
+zg_sha_buf tot
+for i ulong 32
+put got i get sh_dig i
+end
+if not zg_eq32 ahash got
+ret false
+end
+pb = zg_p1_join zg_t_blobs
+md = zp_mkdir_p2
+p1 = zg_p1_join zg_t_blobs_s
+p2 = zg_p2_app_hex32 ahash
+ret zg_write_p2_buf tot 420
+end
+
+fn zg_ucli_pull_blob fd int ahash view uchar 32 seqp edit ulong 1 to bool
+off = ulong 0
+tot = ulong 0
+has_tot = ulong 0
+while true bound 9223372036854775807
+req = get seqp 0
+put seqp 0 add req 1
+zg_up_put_req 3 req
+for i ulong 32
+put zg_upkt add 20 i get ahash i
+end
+zg_up_put64 52 off
+nr = zg_udp_rpc fd 60 req 131
+if lt nr 24
+ret false
+end
+clen = zg_up_u32 20
+if or gt zg_up_u64 12 16777216 gt clen 1024
+ret false
+end
+if eq has_tot 0
+tot = zg_up_u64 12
+has_tot = 1
+if not zp_ensure_buf tot
+ret false
+end
+else
+if ne zg_up_u64 12 tot
+ret false
+end
+end
+if or gt add off clen tot ne ulong nr add 24 clen
+ret false
+end
+for j ulong clen bound 1024
+put zg_buf add off j get zg_upkt add 24 j
+end
+off = add off clen
+if eq off tot
+break
+end
+if eq clen 0
+ret false
+end
+end
+ret zg_ucli_blob_save ahash tot
+end
+
+fn zg_ucli_pull_blobs fd int start_off ulong tot ulong seqp edit ulong 1 to bool
+ah = new uchar 32 0
+pos = start_off
+while lt pos tot bound 9223372036854775807
+if gt add pos 256 tot
+ret false
+end
+kind = zg_u32_at_seg add pos 12
+plen = zg_u64_at_seg add pos 184
+if eq kind 4
+for i ulong 32
+put ah i get zg_seg add add pos 48 i
+end
+if not zg_check_blob_disk ah
+if not zg_ucli_pull_blob fd ah seqp
+ret false
+end
+end
+end
+pos = add add pos 256 plen
+end
+ret true
+end
+
+fn zg_ucli_pull fd int loc_len ulong rem_len ulong seqp edit ulong 1 to int
+fr = new uchar 32 0
+if not zp_ensure_seg rem_len
+ret 63
+end
+off = loc_len
+while lt off rem_len bound 9223372036854775807
+req = get seqp 0
+put seqp 0 add req 1
+zg_up_put_req 2 req
+zg_up_put64 20 off
+nr = zg_udp_rpc fd 28 req 130
+if lt nr 16
+ret 51
+end
+clen = zg_up_u32 12
+if or or eq clen 0 gt clen 1024 or gt add off clen rem_len ne ulong nr add 16 clen
+ret 51
+end
+for j ulong clen bound 1024
+put zg_seg add off j get zg_upkt add 16 j
+end
+off = add off clen
+end
+if not zg_ucli_pull_blobs fd loc_len rem_len seqp
+ret 53
+end
+rc = zg_replay_mem rem_len 1
+if ne rc 0
+ret int rc
+end
+if not zg_persist_seg rem_len
+ret 66
+end
+for i ulong 32
+put fr i get zg_prev i
+end
+put zg_on 0 0
+zg_ot zg_m_pull
+zg_odec get zg_stat 0
+zg_ot zg_m_by
+zg_odec sub rem_len loc_len
+zg_ot zg_m_ag
+zg_odec get zg_stat 3
+zg_ot zg_m_fr
+zg_ohex32 fr
+zg_ob 10
+zg_oflush 1
+ret 0
+end
+
+fn zg_ucli_push_blob fd int ahash view uchar 32 seqp edit ulong 1 to bool
+p1 = zg_p1_join zg_t_blobs_s
+p2 = zg_p2_app_hex32 ahash
+bn = zg_load_p2
+if lt bn 0
+ret false
+end
+tot = ulong bn
+off = ulong 0
+while true bound 9223372036854775807
+clen = sub tot off
+if gt clen 1024
+clen = 1024
+end
+req = get seqp 0
+put seqp 0 add req 1
+zg_up_put_req 4 req
+for i ulong 32
+put zg_upkt add 20 i get ahash i
+end
+zg_up_put64 52 tot
+zg_up_put64 60 off
+zg_up_put32 68 clen
+for j ulong clen bound 1024
+put zg_upkt add 72 j get zg_buf add off j
+end
+nr = zg_udp_rpc fd add 72 clen req 132
+if lt nr 12
+ret false
+end
+off = add off clen
+if eq off tot
+break
+end
+end
+ret true
+end
+
+fn zg_ucli_push_blobs fd int rem_len ulong loc_len ulong seqp edit ulong 1 to int
+ah = new uchar 32 0
+pos = ulong 0
+hit = ulong 0
+if eq rem_len 0
+hit = 1
+end
+while lt pos loc_len bound 9223372036854775807
+if eq pos rem_len
+hit = 1
+end
+if gt add pos 256 loc_len
+ret 21
+end
+kind = zg_u32_at_seg add pos 12
+plen = zg_u64_at_seg add pos 184
+if and eq hit 1 eq kind 4
+for i ulong 32
+put ah i get zg_seg add add pos 48 i
+end
+if not zg_ucli_push_blob fd ah seqp
+ret 53
+end
+end
+pos = add add pos 256 plen
+end
+if eq hit 0
+ret 52
+end
+ret 0
+end
+
+fn zg_ucli_emit_push delta ulong to int
+fr = new uchar 32 0
+for i ulong 32
+put fr i get zg_prev i
+end
+put zg_on 0 0
+zg_ot zg_m_push
+zg_odec get zg_stat 0
+zg_ot zg_m_by
+zg_odec delta
+zg_ot zg_m_fr
+zg_ohex32 fr
+zg_ob 10
+zg_oflush 1
+ret 0
+end
+
+fn zg_ucli_push fd int rem_len ulong loc_len ulong seqp edit ulong 1 to int
+rcb = zg_ucli_push_blobs fd rem_len loc_len seqp
+if ne rcb 0
+ret rcb
+end
+delta = sub loc_len rem_len
+off = ulong 0
+while lt off delta bound 9223372036854775807
+clen = sub delta off
+if gt clen 1024
+clen = 1024
+end
+req = get seqp 0
+put seqp 0 add req 1
+zg_up_put_req 5 req
+zg_up_put64 20 rem_len
+zg_up_put64 28 delta
+zg_up_put64 36 off
+zg_up_put32 44 clen
+for j ulong clen bound 1024
+put zg_upkt add 48 j get zg_seg add add rem_len off j
+end
+nr = zg_udp_rpc fd add 48 clen req 133
+if lt nr 12
+ret 51
+end
+off = add off clen
+end
+req = get seqp 0
+put seqp 0 add req 1
+zg_up_put_req 6 req
+zg_up_put64 20 rem_len
+zg_up_put64 28 delta
+nr = zg_udp_rpc fd 36 req 134
+if lt nr 12
+ret 51
+end
+ret zg_ucli_emit_push delta
+end
+
+fn zg_ucmd_dispatch fd int loc_len ulong seqp edit ulong 1 to int
+lfr = new uchar 32 0
+rfr = new uchar 32 0
+if not zg_ucli_get_head int fd seqp
+zg_err zg_e_proto
+ret 51
+end
+rem_len = get zg_rlen 0
+if eq rem_len loc_len
+for i ulong 32
+put lfr i get zg_prev i
+put rfr i get zg_rfront i
+end
+if zg_eq32 lfr rfr
+ret zg_emit_uptodate
+end
+zg_err zg_e_div
+ret 52
+end
+if gt rem_len loc_len
+ret zg_ucli_pull int fd loc_len rem_len seqp
+end
+ret zg_ucli_push int fd rem_len loc_len seqp
+end
+
+fn zg_cmd_sync_udp to int
+seqp = new ulong 1 1
+if ne zp_argc 5
+zg_err zg_e_usage
+ret 60
+end
+pl = zg_arg_p1 2
+md1 = zp_mkdir_p1
+pb = zg_p1_join zg_t_blobs
+md2 = zp_mkdir_p2
+if not zg_parse_ip4 3
+zg_err zg_e_ip
+ret 60
+end
+port = zg_parse_u64 4
+sn = zg_local_head 1
+if lt sn 0
+ret 21
+end
+fd = zp_sock_udp
+if lt fd 0
+zg_err zg_e_net
+ret 50
+end
+cr = zp_connect_in int fd port
+if ne cr 0
+xc = zp_close int fd
+zg_err zg_e_net
+ret 50
+end
+if not zp_sockname_in int fd
+xc = zp_close int fd
+zg_err zg_e_net
+ret 50
+end
+rc = zg_ucmd_dispatch int fd ulong sn seqp
+xc = zp_close int fd
+if and ne rc 0 ne rc 52
+zg_err zg_e_proto
+end
+ret rc
+end

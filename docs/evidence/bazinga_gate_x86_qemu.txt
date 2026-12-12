@@ -1,0 +1,84 @@
+PASS inspector-strict-11-modules
+PASS keygen-hot (rc=0)
+PASS keygen-cold (rc=0)
+PASS keygen-agent (rc=0)
+PASS init-dual-root (rc=0)
+PASS verify-genesis (rc=0)
+PASS verify-genesis-counts
+PASS neg-unauth-admit (rc=31)
+PASS neg-nonroot-grant (rc=31)
+PASS grant-agent (rc=0)
+PASS admit-valid-omrc (rc=0)
+PASS verify-after-admit (rc=0)
+PASS verify-admit-counts
+PASS neg-tampered-omrc (rc=41)
+PASS neg-badsig-omrc (rc=41)
+PASS neg-zero-mdl-rent (rc=42)
+PASS verify-refusals (rc=0)
+PASS verify-rsi-refusals
+PASS cold-guardian-revoke (rc=0)
+PASS neg-revoked-admit (rc=31)
+PASS verify-after-revoke (rc=0)
+PASS verify-revoke-counts
+PASS neg-tamper-seg-1bit (rc=24)
+PASS neg-tamper-blob (rc=25)
+PASS verify-restored (rc=0)
+PASS merge-om-clean (rc=0)
+PASS merge-om-composed
+PASS merge-om-conflict (rc=10)
+PASS merge-om-conflict-node
+PASS merge-om-shape (rc=20)
+PASS merge-lean-clean (rc=0)
+PASS merge-lean-composed
+PASS merge-lean-conflict (rc=10)
+PASS merge-lean-conflict-node
+PASS merge-nocap-100kb (rc=0)
+PASS merge-nocap-100kb-content
+PASS derive-run1 (rc=0)
+PASS derive-run2 (rc=0)
+PASS derive-deterministic
+PASS derive-module-count-3
+PASS keygen-agent2 (rc=0)
+PASS grant-agent2 (rc=0)
+PASS sync-cold-pull (rc=0)
+PASS sync-cold-pull-records
+PASS sync-cold-pull-frontier-match
+PASS verify-pulled-store (rc=0)
+PASS sync-uptodate (rc=0)
+PASS sync-uptodate-msg
+PASS admit-on-pull (rc=0)
+PASS neg-wire-push-blob-bad-sha (reply=0xfe)
+PASS neg-wire-push-seg-1bit-tamper (reply=0xfe)
+PASS sync-push (rc=0)
+PASS sync-push-records
+PASS verify-pushed-srv (rc=0)
+PASS verify-pushed-srv-counts
+PASS sync-push-frontier-match
+PASS init-div-store (rc=0)
+PASS init-div-peer (rc=0)
+PASS neg-sync-diverged (rc=52)
+PASS wake-udp-96 (rc=0)
+PASS wake-udp-96-msg
+PASS sync-udp-cold-pull (rc=0)
+PASS sync-udp-cold-pull-records
+PASS sync-udp-cold-pull-frontier-match
+PASS verify-udp-pulled (rc=0)
+PASS sync-udp-uptodate (rc=0)
+PASS sync-udp-uptodate-msg
+PASS admit-on-upull (rc=0)
+PASS neg-udp-push-blob-bad-sha (reply=0xfe)
+PASS neg-udp-push-seg-1bit-tamper (reply=0xfe)
+PASS sync-udp-push (rc=0)
+PASS sync-udp-push-records
+PASS verify-udp-pushed-srv (rc=0)
+PASS verify-udp-pushed-srv-counts
+PASS sync-udp-push-frontier-match
+PASS neg-sync-udp-diverged (rc=52)
+PASS export-git (rc=0)
+PASS export-git-msg
+PASS export-git-frontier-file
+PASS export-git-derived-lakefile
+PASS export-git-fsck-clean
+PASS neg-export-tampered-store (rc=24)
+PASS lean4-bazinga-protocol-law
+BAZINGA_GATE pass=83 fail=0

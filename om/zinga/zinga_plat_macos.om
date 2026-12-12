@@ -1,0 +1,869 @@
+note zinga_plat_macos.om: Apple Silicon ARM64 Mach-O (target macos via @ng a64 macho) platform layer.
+note Uses Mach-O dynamic libSystem symbols via libfn/libptr/libcall. Zero C, zero stubs, full parity.
+
+global zg_buf uchar 4194304
+global zg_obuf uchar 2097152
+global zg_seg uchar 4194304
+global zg_gpk uchar 65536
+global zg_gact uchar 2048
+global zg_m0 uchar 1048576
+global zg_m1 uchar 1048576
+global zg_m2 uchar 1048576
+global zg_dn uchar 524288
+global zg_do ulong 8192
+global zg_ublob uchar 4194304
+global zg_useg uchar 4194304
+
+global zp_rg uchar 128
+global zp_fn ulong 40
+global zp_nm uchar 256
+global zp_inited ulong 1
+global zp_abuf uchar 8192
+global zp_pool uchar 16384
+global zp_argvp uchar 576
+global zp_envp uchar 576
+
+text zp_syms "_NSGetArgc|_NSGetArgv|memcpy|strlen|arc4random_buf|signal|open|creat|fchmod|read|write|close|fsync|mkdir|rename|opendir|readdir|closedir|fork|dup2|execve|waitpid|_exit|socket|setsockopt|bind|connect|listen|accept|getsockname|send|recv|sendto|recvfrom|poll|__error|"
+text zp_devnull "/dev/null"
+
+note --- fixed Mach-O BSS capacity guards (fail closed if exceeded, never silent truncation) ---
+fn zp_ensure_buf need ulong to bool
+ret le need len zg_buf
+end
+
+fn zp_ensure_obuf need ulong to bool
+ret le need len zg_obuf
+end
+
+fn zp_ensure_seg need ulong to bool
+ret le need len zg_seg
+end
+
+fn zp_ensure_gpk need ulong to bool
+ret le need len zg_gpk
+end
+
+fn zp_ensure_gact need ulong to bool
+ret le need len zg_gact
+end
+
+fn zp_ensure_m f ulong need ulong to bool
+if eq f 0
+ret le need len zg_m0
+end
+if eq f 1
+ret le need len zg_m1
+end
+ret le need len zg_m2
+end
+
+fn zp_ensure_dn need ulong to bool
+ret le need len zg_dn
+end
+
+fn zp_ensure_do need ulong to bool
+ret le need len zg_do
+end
+
+fn zp_ensure_ublob need ulong to bool
+ret le need len zg_ublob
+end
+
+fn zp_ensure_useg need ulong to bool
+ret le need len zg_useg
+end
+
+note --- libSystem call helpers ---
+fn zp_p64 o ulong v ulong to void
+for i ulong 8
+put zp_rg add o i uchar and shr v mul i 8 255
+end
+end
+
+fn zp_s32 r long to long
+u = and bitcast ulong r 4294967295
+if ge u 2147483648
+ret sub long u 4294967296
+end
+ret long u
+end
+
+fn zp_u16_le b view uchar * o ulong to ulong
+ret or ulong get b o shl ulong get b add o 1 8
+end
+
+fn zp_u32_le b view uchar * o ulong to ulong
+b0 = ulong get b o
+b1 = shl ulong get b add o 1 8
+b2 = shl ulong get b add o 2 16
+b3 = shl ulong get b add o 3 24
+ret or or b0 b1 or b2 b3
+end
+
+fn zp_u64_le b view uchar * o ulong to ulong
+acc = ulong 0
+for i ulong 8
+acc = or acc shl ulong get b add o i mul i 8
+end
+ret acc
+end
+
+fn zp_put32_le b edit uchar * o ulong v ulong to void
+for i ulong 4
+put b add o i uchar and shr v mul i 8 255
+end
+end
+
+fn zp_put64_le b edit uchar * o ulong v ulong to void
+for i ulong 8
+put b add o i uchar and shr v mul i 8 255
+end
+end
+
+fn zp_c0 idx ulong to long
+zp_p64 120 0
+ret libcall get zp_fn idx zp_rg 0 128
+end
+
+fn zp_c1 idx ulong a0 ulong to long
+zp_p64 0 a0
+ret zp_c0 idx
+end
+
+fn zp_c2 idx ulong a0 ulong a1 ulong to long
+zp_p64 0 a0
+zp_p64 8 a1
+ret zp_c0 idx
+end
+
+fn zp_c3 idx ulong a0 ulong a1 ulong a2 ulong to long
+zp_p64 0 a0
+zp_p64 8 a1
+zp_p64 16 a2
+ret zp_c0 idx
+end
+
+fn zp_c4 idx ulong a0 ulong a1 ulong a2 ulong a3 ulong to long
+zp_p64 0 a0
+zp_p64 8 a1
+zp_p64 16 a2
+zp_p64 24 a3
+ret zp_c0 idx
+end
+
+fn zp_c5 idx ulong a0 ulong a1 ulong a2 ulong a3 ulong a4 ulong to long
+zp_p64 0 a0
+zp_p64 8 a1
+zp_p64 16 a2
+zp_p64 24 a3
+zp_p64 32 a4
+ret zp_c0 idx
+end
+
+fn zp_sym_resolve j ulong to ulong
+put zp_nm j 0
+zp_p64 0 18446744073709551614
+zp_p64 8 bitcast ulong libptr zp_nm 0 256
+zp_p64 120 0
+ret bitcast ulong libcall bitcast ulong libfn int 1 zp_rg 0 128
+end
+
+fn zp_init to bool
+if ne get zp_inited 0 0
+ret true
+end
+idx = ulong 0
+j = ulong 0
+sn = len zp_syms
+for i ulong sn bound 1024
+c = get zp_syms i
+if eq c 124
+fp = zp_sym_resolve j
+if eq fp 0
+ret false
+end
+put zp_fn idx fp
+idx = add idx 1
+j = 0
+else
+if lt j 254
+put zp_nm j c
+j = add j 1
+end
+end
+end
+ig = zp_c2 5 13 1
+put zp_inited 0 1
+ret true
+end
+
+fn zp_errno to ulong
+buf = new uchar 4 0
+ep = bitcast ulong zp_c0 35
+if eq ep 0
+ret 0
+end
+r = zp_c3 2 bitcast ulong libptr buf 0 4 ep 4
+ret zp_u32_le buf 0
+end
+
+fn zp_deref64 addr ulong to ulong
+buf = new uchar 8 0
+r = zp_c3 2 bitcast ulong libptr buf 0 8 addr 8
+ret zp_u64_le buf 0
+end
+
+note --- CLI args ---
+fn zp_argc to ulong
+buf = new uchar 8 0
+if not zp_init
+ret 0
+end
+p = bitcast ulong zp_c0 0
+if eq p 0
+ret 0
+end
+r = zp_c3 2 bitcast ulong libptr buf 0 8 p 4
+ret zp_u32_le buf 0
+end
+
+fn zp_arg_copy_abuf idx ulong cap ulong to long
+if ge idx zp_argc
+ret -1
+end
+pa = bitcast ulong zp_c0 1
+if eq pa 0
+ret -1
+end
+argvp = zp_deref64 pa
+if eq argvp 0
+ret -1
+end
+sp = zp_deref64 add argvp mul idx 8
+if eq sp 0
+ret -1
+end
+sl = bitcast ulong zp_c1 3 sp
+cn = sl
+if gt cn cap
+cn = cap
+end
+if gt cn 8192
+cn = 8192
+end
+if gt cn 0
+r = zp_c3 2 bitcast ulong libptr zp_abuf 0 8192 sp cn
+end
+ret long sl
+end
+
+fn zp_argread idx ulong dst edit uchar * cap ulong to long
+sl = zp_arg_copy_abuf idx cap
+if lt sl 0
+ret -1
+end
+cn = ulong sl
+if gt cn cap
+cn = cap
+end
+if gt cn 8192
+cn = 8192
+end
+for i ulong cn bound 8192
+put dst i get zp_abuf i
+end
+ret sl
+end
+
+fn zp_argread_p1 idx ulong cap ulong to long
+sl = zp_arg_copy_abuf idx cap
+if lt sl 0
+ret -1
+end
+cn = ulong sl
+if gt cn cap
+cn = cap
+end
+if gt cn 4096
+cn = 4096
+end
+for i ulong cn bound 4096
+put zg_p1 i get zp_abuf i
+end
+ret sl
+end
+
+fn zp_argread_p2 idx ulong cap ulong to long
+sl = zp_arg_copy_abuf idx cap
+if lt sl 0
+ret -1
+end
+cn = ulong sl
+if gt cn cap
+cn = cap
+end
+if gt cn 4096
+cn = 4096
+end
+for i ulong cn bound 4096
+put zg_p2 i get zp_abuf i
+end
+ret sl
+end
+
+fn zp_argread_p3 idx ulong cap ulong to long
+sl = zp_arg_copy_abuf idx cap
+if lt sl 0
+ret -1
+end
+cn = ulong sl
+if gt cn cap
+cn = cap
+end
+if gt cn 4096
+cn = 4096
+end
+for i ulong cn bound 4096
+put zg_p3 i get zp_abuf i
+end
+ret sl
+end
+
+note --- RNG & filesystem ---
+fn zp_random32 dst edit uchar 32 to bool
+r = zp_c2 4 bitcast ulong libptr zp_abuf 0 32 32
+for i ulong 32
+put dst i get zp_abuf i
+end
+ret true
+end
+
+fn zp_open_rd_p2 to long
+n = get zg_p2l 0
+if or eq n 0 ge n 4096
+ret -1
+end
+put zg_p2 n 0
+ret zp_s32 zp_c2 6 bitcast ulong libptr zg_p2 0 4096 0
+end
+
+fn zp_open_wtrunc_p2 mode int to long
+n = get zg_p2l 0
+if or eq n 0 ge n 4096
+ret -1
+end
+put zg_p2 n 0
+fd = zp_s32 zp_c2 7 bitcast ulong libptr zg_p2 0 4096 ulong mode
+if lt fd 0
+ret -1
+end
+fc = zp_s32 zp_c2 8 ulong fd ulong mode
+ret fd
+end
+
+fn zp_open_append_p2 to long
+n = get zg_p2l 0
+if or eq n 0 ge n 4096
+ret -1
+end
+put zg_p2 n 0
+ret zp_s32 zp_c2 6 bitcast ulong libptr zg_p2 0 4096 9
+end
+
+fn zp_close fd int to long
+ret zp_s32 zp_c1 11 ulong fd
+end
+
+fn zp_fsync fd int to long
+ret zp_s32 zp_c1 12 ulong fd
+end
+
+fn zp_read_wchunk fd int want ulong to long
+w = want
+if gt w 65536
+w = 65536
+end
+r = long -1
+for st ulong 32
+r = zp_c3 9 ulong fd bitcast ulong libptr zg_wchunk 0 65536 w
+if or ge r 0 ne zp_errno 4
+break
+end
+end
+ret r
+end
+
+fn zp_write_wchunk fd int off ulong n ulong to long
+if gt add off n 65536
+ret -1
+end
+r = long -1
+for st ulong 32
+r = zp_c3 10 ulong fd bitcast ulong libptr zg_wchunk off n n
+if or ge r 0 ne zp_errno 4
+break
+end
+end
+ret r
+end
+
+fn zp_mkdir_p1 to bool
+n = get zg_p1l 0
+if or eq n 0 ge n 4096
+ret false
+end
+put zg_p1 n 0
+r = zp_s32 zp_c2 13 bitcast ulong libptr zg_p1 0 4096 493
+if eq r 0
+ret true
+end
+ret eq zp_errno 17
+end
+
+fn zp_mkdir_p2 to bool
+n = get zg_p2l 0
+if or eq n 0 ge n 4096
+ret false
+end
+put zg_p2 n 0
+r = zp_s32 zp_c2 13 bitcast ulong libptr zg_p2 0 4096 493
+if eq r 0
+ret true
+end
+ret eq zp_errno 17
+end
+
+fn zp_rename_p2_p3 to bool
+la = get zg_p2l 0
+lb = get zg_p3l 0
+if or or eq la 0 eq lb 0 or ge la 4096 ge lb 4096
+ret false
+end
+put zg_p2 la 0
+put zg_p3 lb 0
+r = zp_s32 zp_c2 14 bitcast ulong libptr zg_p2 0 4096 bitcast ulong libptr zg_p3 0 4096
+ret eq r 0
+end
+
+fn zp_dir_exists_p2 to bool
+n = get zg_p2l 0
+if or eq n 0 ge n 4096
+ret false
+end
+put zg_p2 n 0
+dp = bitcast ulong zp_c1 15 bitcast ulong libptr zg_p2 0 4096
+if eq dp 0
+ret false
+end
+rc = zp_c1 17 dp
+ret true
+end
+
+note --- Darwin opendir/readdir scanner for *.lean ---
+fn zp_dn_push c uchar to void
+n = get zg_dnl 0
+if not zp_ensure_dn add n 1
+exit 63
+end
+put zg_dn n c
+put zg_dnl 0 add n 1
+end
+
+fn zp_do_push off ulong to void
+cnt = get zg_dnc 0
+if not zp_ensure_do add cnt 1
+exit 63
+end
+put zg_do cnt off
+put zg_dnc 0 add cnt 1
+end
+
+fn zp_has_lean bf view uchar * s ulong n ulong to bool
+if le n 5
+ret false
+end
+base = sub add s n 5
+for i ulong 5
+if ne get bf add base i get zg_lf_ext i
+ret false
+end
+end
+ret true
+end
+
+fn zp_scan_lean_dir dir_p view uchar * to bool
+db = new uchar 1056 0
+dl = len dir_p
+if or eq dl 0 ge dl 4096
+ret false
+end
+for i ulong dl bound 4096
+put zg_p2 i get dir_p i
+end
+put zg_p2 dl 0
+dp = bitcast ulong zp_c1 15 bitcast ulong libptr zg_p2 0 4096
+if eq dp 0
+ret false
+end
+put zg_dnl 0 0
+put zg_dnc 0 0
+for step ulong 65536
+ent = bitcast ulong zp_c1 16 dp
+if eq ent 0
+break
+end
+r1 = zp_c3 2 bitcast ulong libptr db 0 1056 ent 21
+nlen = zp_u16_le db 18
+if gt nlen 1024
+nlen = 1024
+end
+if gt nlen 0
+r2 = zp_c3 2 bitcast ulong libptr db 21 1024 add ent 21 nlen
+if zp_has_lean part db 0 1056 21 nlen
+stem = sub nlen 5
+zp_do_push get zg_dnl 0
+for j ulong stem bound 1024
+zp_dn_push get db add 21 j
+end
+zp_dn_push 0
+end
+end
+end
+rc = zp_c1 17 dp
+ret true
+end
+
+note --- Darwin fork/execve for git export ---
+fn zp_argv_put64 o ulong v ulong to void
+for i ulong 8
+put zp_argvp add o i uchar and shr v mul i 8 255
+end
+end
+
+fn zp_env_put64 o ulong v ulong to void
+for i ulong 8
+put zp_envp add o i uchar and shr v mul i 8 255
+end
+end
+
+fn zp_unpack_argv poff edit ulong 1 to bool
+off = get poff 0
+tot = get zg_pkl 0
+if lt tot 2
+ret false
+end
+cnt = or ulong get zg_pkt 0 shl ulong get zg_pkt 1 8
+if gt cnt 64
+ret false
+end
+pos = ulong 2
+for i ulong cnt bound 64
+if gt add pos 2 tot
+ret false
+end
+sl = or ulong get zg_pkt pos shl ulong get zg_pkt add pos 1 8
+pos = add pos 2
+if or gt add pos sl tot gt add add off sl 1 16384
+ret false
+end
+addr = bitcast ulong libptr zp_pool off add sl 1
+zp_argv_put64 mul i 8 addr
+for j ulong sl bound 4096
+put zp_pool add off j get zg_pkt add pos j
+end
+put zp_pool add off sl 0
+off = add add off sl 1
+pos = add pos sl
+end
+zp_argv_put64 mul cnt 8 0
+put poff 0 off
+ret true
+end
+
+fn zp_unpack_env poff edit ulong 1 to bool
+off = get poff 0
+tot = get zg_envl 0
+if lt tot 2
+ret false
+end
+cnt = or ulong get zg_env 0 shl ulong get zg_env 1 8
+if gt cnt 64
+ret false
+end
+pos = ulong 2
+for i ulong cnt bound 64
+if gt add pos 2 tot
+ret false
+end
+sl = or ulong get zg_env pos shl ulong get zg_env add pos 1 8
+pos = add pos 2
+if or gt add pos sl tot gt add add off sl 1 16384
+ret false
+end
+addr = bitcast ulong libptr zp_pool off add sl 1
+zp_env_put64 mul i 8 addr
+for j ulong sl bound 4096
+put zp_pool add off j get zg_env add pos j
+end
+put zp_pool add off sl 0
+off = add add off sl 1
+pos = add pos sl
+end
+zp_env_put64 mul cnt 8 0
+put poff 0 off
+ret true
+end
+
+fn zp_run_child dn_off ulong to void
+dn = zp_s32 zp_c2 6 bitcast ulong libptr zp_pool dn_off 10 2
+if ge dn 0
+d0 = zp_c2 19 bitcast ulong dn 0
+d1 = zp_c2 19 bitcast ulong dn 1
+d2 = zp_c2 19 bitcast ulong dn 2
+end
+exe = ulong 0
+for bi ulong 8
+exe = or exe shl ulong get zp_argvp bi mul bi 8
+end
+ap = bitcast ulong libptr zp_argvp 0 576
+ep = bitcast ulong libptr zp_envp 0 576
+rx = zp_c3 20 exe ap ep
+ex = zp_c1 22 127
+end
+
+fn zp_run_pkt to bool
+poff = new ulong 1 0
+st = new uchar 4 0
+if or not zp_unpack_argv poff not zp_unpack_env poff
+ret false
+end
+dn_off = get poff 0
+if gt add add dn_off len zp_devnull 1 16384
+ret false
+end
+for k ulong len zp_devnull bound 32
+put zp_pool add dn_off k get zp_devnull k
+end
+put zp_pool add dn_off len zp_devnull 0
+pid = zp_s32 zp_c0 18
+if lt pid 0
+ret false
+end
+if eq pid 0
+zp_run_child dn_off
+end
+rw = long -1
+for it ulong 32
+rw = zp_s32 zp_c3 21 bitcast ulong pid bitcast ulong libptr st 0 4 0
+if or ge rw 0 ne zp_errno 4
+break
+end
+end
+if ne rw pid
+ret false
+end
+ret eq and zp_u32_le st 0 65407 0
+end
+
+note --- Darwin sockets & poll ---
+fn zp_sock_tcp to long
+one = new uchar 4 0
+fd = zp_s32 zp_c3 23 2 1 0
+if ge fd 0
+zp_put32_le one 0 1
+rn = zp_c5 24 bitcast ulong fd 65535 4130 bitcast ulong libptr one 0 4 4
+end
+ret fd
+end
+
+fn zp_sock_udp to long
+one = new uchar 4 0
+fd = zp_s32 zp_c3 23 2 2 0
+if ge fd 0
+zp_put32_le one 0 1
+rn = zp_c5 24 bitcast ulong fd 65535 4130 bitcast ulong libptr one 0 4 4
+end
+ret fd
+end
+
+fn zp_sock_reuse fd int want_port ulong to void
+one = new uchar 4 0
+zp_put32_le one 0 1
+op = bitcast ulong libptr one 0 4
+r1 = zp_c5 24 ulong fd 65535 4 op 4
+if eq want_port 1
+r2 = zp_c5 24 ulong fd 65535 512 op 4
+end
+end
+
+fn zp_fill_sin ip_any ulong port ulong to void
+for i ulong 16
+put zg_sin i 0
+end
+put zg_sin 0 16
+put zg_sin 1 2
+put zg_sin 2 uchar and shr port 8 255
+put zg_sin 3 uchar and port 255
+if eq ip_any 0
+for j ulong 4
+put zg_sin add 4 j get zg_ip j
+end
+end
+end
+
+fn zp_bind_in fd int ip_any ulong port ulong to long
+zp_fill_sin ip_any port
+ret zp_s32 zp_c3 25 ulong fd bitcast ulong libptr zg_sin 0 16 16
+end
+
+fn zp_connect_in fd int port ulong to long
+zp_fill_sin 0 port
+ret zp_s32 zp_c3 26 ulong fd bitcast ulong libptr zg_sin 0 16 16
+end
+
+fn zp_listen fd int backlog int to long
+ret zp_s32 zp_c2 27 ulong fd ulong backlog
+end
+
+fn zp_accept fd int to long
+one = new uchar 4 0
+cfd = long -1
+for st ulong 32
+cfd = zp_s32 zp_c3 28 ulong fd 0 0
+if or ge cfd 0 ne zp_errno 4
+break
+end
+end
+if ge cfd 0
+zp_put32_le one 0 1
+rn = zp_c5 24 bitcast ulong cfd 65535 4130 bitcast ulong libptr one 0 4 4
+end
+ret cfd
+end
+
+fn zp_sockname_in fd int to bool
+sl = new uchar 4 0
+zp_put32_le sl 0 16
+for i ulong 16
+put zg_sin i 0
+end
+r = zp_s32 zp_c3 29 ulong fd bitcast ulong libptr zg_sin 0 16 bitcast ulong libptr sl 0 4
+if ne r 0
+ret false
+end
+for j ulong 4
+put zg_lip j get zg_sin add 4 j
+end
+p = or shl ulong get zg_sin 2 8 ulong get zg_sin 3
+put zg_lport 0 p
+ret gt p 0
+end
+
+fn zp_send_whdr fd int off ulong n ulong to long
+r = long -1
+for st ulong 32
+r = zp_c4 30 ulong fd bitcast ulong libptr zg_whdr off n n 0
+if or ge r 0 ne zp_errno 4
+break
+end
+end
+ret r
+end
+
+fn zp_recv_whdr fd int off ulong n ulong to long
+r = long -1
+for st ulong 32
+r = zp_c4 31 ulong fd bitcast ulong libptr zg_whdr off n n 0
+if or ge r 0 ne zp_errno 4
+break
+end
+end
+ret r
+end
+
+fn zp_send_wchunk fd int off ulong n ulong to long
+r = long -1
+for st ulong 32
+r = zp_c4 30 ulong fd bitcast ulong libptr zg_wchunk off n n 0
+if or ge r 0 ne zp_errno 4
+break
+end
+end
+ret r
+end
+
+fn zp_recv_wchunk fd int cap ulong to long
+r = long -1
+for st ulong 32
+r = zp_c4 31 ulong fd bitcast ulong libptr zg_wchunk 0 65536 cap 0
+if or ge r 0 ne zp_errno 4
+break
+end
+end
+ret r
+end
+
+fn zp_send_upkt fd int n ulong to long
+r = long -1
+for st ulong 32
+r = zp_c4 30 ulong fd bitcast ulong libptr zg_upkt 0 1200 n 0
+if or ge r 0 ne zp_errno 4
+break
+end
+end
+ret r
+end
+
+fn zp_recv_upkt fd int cap ulong to long
+r = long -1
+for st ulong 32
+r = zp_c4 31 ulong fd bitcast ulong libptr zg_upkt 0 1200 cap 0
+if or ge r 0 ne zp_errno 4
+break
+end
+end
+ret r
+end
+
+fn zp_wait_read fd int timeout_ms ulong to long
+pfd = new uchar 8 0
+zp_put32_le pfd 0 ulong fd
+put pfd 4 1
+put pfd 5 0
+r = long -1
+for st ulong 16
+put pfd 6 0
+put pfd 7 0
+r = zp_s32 zp_c3 34 bitcast ulong libptr pfd 0 8 1 timeout_ms
+if or ge r 0 ne zp_errno 4
+break
+end
+end
+if le r 0
+ret r
+end
+ret long zp_u16_le pfd 6
+end
+
+fn zp_udp_reply lfd int srv_port ulong rip view uchar 4 rport ulong n ulong to bool
+sa = new uchar 16 0
+for i ulong 16
+put sa i 0
+end
+put sa 0 16
+put sa 1 2
+put sa 2 uchar and shr rport 8 255
+put sa 3 uchar and rport 255
+for j ulong 4
+put sa add 4 j get rip j
+end
+zp_p64 0 ulong lfd
+zp_p64 8 bitcast ulong libptr zg_upkt 0 1200
+zp_p64 16 n
+zp_p64 24 0
+zp_p64 32 bitcast ulong libptr sa 0 16
+zp_p64 40 16
+zp_p64 120 0
+nw = libcall get zp_fn 32 zp_rg 0 128
+ret eq nw long n
+end

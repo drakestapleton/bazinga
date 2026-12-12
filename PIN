@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Pinned Seeded Omega Compiler (omc) binaries & archives (omega-mv dbc6fed8c)
+6ac2b1e7bd9b37f8800a0199960f9cb8170707d9fc58f51f3f00125a2d070173  omc-linux-aarch64
+3b145ba1d8a82453fec5b542d2ae6ed8faf744eeb1d82cf19b41186249f73fcc  omc-linux-x86_64
+aa65e0121d7698a980716ffd2949b920b9c32b227c93d2ddf15b5318cad87d65  omega-compiler-dbc6fed8c-linux-x86_64.tar.gz
+2bbd8cc9afd74af907960f180706a850fd687e8cb9eca481e4a0a8b34e63e2e4  omega-compiler-dbc6fed8c-linux-aarch64.tar.gz
+abff506006ed4b6f92312f9bcfbac644f2ba6ef9da1053ec012693a7f440377c  omc-macos-arm64
+b41f9e415336db6f4bf7fd3cc0ddb1d2e33a33ac86f932730d68c236b6ef70e6  omega-compiler-dbc6fed8c-macos-arm64.tar.gz

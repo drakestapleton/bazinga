@@ -1,0 +1,168 @@
+note zinga_export.om: Deterministic Pure-OM-2 Git projection from verified OMZG01 store (export-git).
+note Replays and verifies full segment + blobs first, derives lakefile.toml if proofs/ exists,
+note writes zinga.frontier, commits deterministically, and verifies git fsck --quick.
+
+text zg_ex_git "/usr/bin/git"
+text zg_ex_c "-C"
+text zg_ex_add "add"
+text zg_ex_cmt "commit"
+text zg_ex_ae "--allow-empty"
+text zg_ex_m "-m"
+text zg_ex_fsck "fsck"
+text zg_ex_qk "--connectivity-only"
+text zg_ex_fr "/zinga.frontier"
+text zg_ex_pr "/proofs"
+text zg_ex_lf "/lakefile.toml"
+text zg_ex_fnm "zinga.frontier"
+text zg_ex_lnm "lakefile.toml"
+text zg_ex_ynm "yang"
+text zg_ex_fh1 "frontier="
+text zg_ex_fh2 "\nrecords="
+text zg_ex_fh3 "\npromotes="
+text zg_ex_fh4 "\nrefusals="
+text zg_ex_msg "zinga: frontier "
+text zg_ex_e1 "GIT_AUTHOR_NAME=Zinga"
+text zg_ex_e2 "GIT_AUTHOR_EMAIL=zinga@interplane.io"
+text zg_ex_e3 "GIT_COMMITTER_NAME=Zinga"
+text zg_ex_e4 "GIT_COMMITTER_EMAIL=zinga@interplane.io"
+text zg_ex_e5 "GIT_AUTHOR_DATE=2026-12-12T00:00:00Z"
+text zg_ex_e6 "GIT_COMMITTER_DATE=2026-12-12T00:00:00Z"
+text zg_ex_ok "ZINGA_EXPORT_GIT_OK frontier="
+text zg_ex_fail "REFUSED: git export or fsck failed"
+
+fn zg_ex_repo_join suf view uchar * to ulong
+n = get zg_p3l 0
+sl = len suf
+if gt add n sl 4095
+exit 61
+end
+for i ulong sl bound 4096
+put zg_p2 add n i get suf i
+end
+for i ulong n bound 4096
+put zg_p2 i get zg_p3 i
+end
+put zg_p2l 0 add n sl
+ret add n sl
+end
+
+fn zg_ex_env_setup to void
+zg_env_reset
+zg_env_push zg_t_epath
+zg_env_push zg_ex_e1
+zg_env_push zg_ex_e2
+zg_env_push zg_ex_e3
+zg_env_push zg_ex_e4
+zg_env_push zg_ex_e5
+zg_env_push zg_ex_e6
+end
+
+fn zg_ex_git_commit has_lf ulong fr view uchar 32 to bool
+msg = new uchar 96 0
+rlen = get zg_p3l 0
+ml = len zg_ex_msg
+for i ulong ml bound 32
+put msg i get zg_ex_msg i
+end
+for i ulong 32
+b = uint get fr i
+put msg add ml mul i 2 sh_hexd and shr b 4 15
+put msg add ml add mul i 2 1 sh_hexd and b 15
+end
+zg_pkt_reset
+zg_pkt_push zg_ex_git
+zg_pkt_push zg_ex_c
+zg_pkt_push_p3
+zg_pkt_push zg_ex_add
+zg_pkt_push zg_ex_fnm
+if eq has_lf 1
+zg_pkt_push zg_ex_lnm
+end
+zg_ex_env_setup
+if not zp_run_pkt
+ret false
+end
+zg_pkt_reset
+zg_pkt_push zg_ex_git
+zg_pkt_push zg_ex_c
+zg_pkt_push_p3
+zg_pkt_push zg_ex_cmt
+zg_pkt_push zg_ex_ae
+zg_pkt_push zg_ex_m
+zg_pkt_push part msg 0 add ml 64
+zg_ex_env_setup
+if not zp_run_pkt
+ret false
+end
+zg_pkt_reset
+zg_pkt_push zg_ex_git
+zg_pkt_push zg_ex_c
+zg_pkt_push_p3
+zg_pkt_push zg_ex_fsck
+zg_pkt_push zg_ex_qk
+zg_ex_env_setup
+ret zp_run_pkt
+end
+
+fn zg_cmd_export_git to int
+fr = new uchar 32 0
+pdir = new uchar 4096 0
+if ne zp_argc 4
+zg_err zg_e_usage
+ret 60
+end
+pl = zg_arg_p1 2
+rc = zg_replay 1
+if ne rc 0
+ret int rc
+end
+for i ulong 32
+put fr i get zg_prev i
+end
+rl = zp_argread_p3 3 4095
+if or le rl 0 ge rl 4095
+zg_err zg_e_usage
+ret 60
+end
+put zg_p3l 0 ulong rl
+put zg_on 0 0
+zg_ot zg_ex_fh1
+zg_ohex32 fr
+zg_ot zg_ex_fh2
+zg_odec get zg_stat 0
+zg_ot zg_ex_fh3
+zg_odec get zg_stat 1
+zg_ot zg_ex_fh4
+zg_odec get zg_stat 2
+zg_ob 10
+pf = zg_ex_repo_join zg_ex_fr
+if not zg_write_p2_obuf 420
+zg_err zg_e_io
+ret 66
+end
+pp = zg_ex_repo_join zg_ex_pr
+has_lf = ulong 0
+if zp_dir_exists_p2
+for i ulong pp bound 4096
+put pdir i get zg_p2 i
+end
+if zg_derive_into_obuf zg_ex_ynm part pdir 0 pp
+plf = zg_ex_repo_join zg_ex_lf
+if not zg_write_p2_obuf 420
+zg_err zg_e_io
+ret 66
+end
+has_lf = 1
+end
+end
+if not zg_ex_git_commit has_lf fr
+zg_err zg_ex_fail
+ret 67
+end
+put zg_on 0 0
+zg_ot zg_ex_ok
+zg_ohex32 fr
+zg_ob 10
+zg_oflush 1
+ret 0
+end
