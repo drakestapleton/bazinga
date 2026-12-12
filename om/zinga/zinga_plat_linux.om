@@ -12,6 +12,16 @@ global zg_dn uchar *
 global zg_do ulong *
 global zg_ublob uchar *
 global zg_useg uchar *
+global zg_qpk uchar *
+global zg_qact uchar *
+global zg_lids uchar *
+global zg_ltgt uchar *
+global zg_lwin uchar *
+global zg_lmdl ulong *
+global zg_leu ulong *
+global zg_lcls ulong *
+global zg_lbh uchar *
+global zg_llbl uchar *
 
 note --- dynamic arena growth helpers (zero hard caps on Linux) ---
 fn zp_ensure_buf need ulong to bool
@@ -116,6 +126,81 @@ if lt len zg_useg need
 cap = add mul need 2 8192
 z = enlarge zg_useg cap
 ret eq z 0
+end
+ret true
+end
+
+fn zp_ensure_qpk need ulong to bool
+if lt len zg_qpk need
+cap = add mul need 2 1024
+z = enlarge zg_qpk cap
+ret eq z 0
+end
+ret true
+end
+
+fn zp_ensure_qact need ulong to bool
+if lt len zg_qact need
+cap = add mul need 2 64
+z = enlarge zg_qact cap
+ret eq z 0
+end
+ret true
+end
+
+fn zp_ensure_lids need ulong to bool
+if lt len zg_lids need
+cap = add mul need 2 4096
+z = enlarge zg_lids cap
+ret eq z 0
+end
+ret true
+end
+
+fn zp_ensure_win need ulong to bool
+n32 = mul need 32
+n80 = mul need 80
+if lt len zg_ltgt n32
+z0 = enlarge zg_ltgt add mul n32 2 1024
+if ne z0 0
+ret false
+end
+end
+if lt len zg_lwin n32
+z1 = enlarge zg_lwin add mul n32 2 1024
+if ne z1 0
+ret false
+end
+end
+if lt len zg_lbh n32
+z2 = enlarge zg_lbh add mul n32 2 1024
+if ne z2 0
+ret false
+end
+end
+if lt len zg_lmdl need
+z3 = enlarge zg_lmdl add mul need 2 64
+if ne z3 0
+ret false
+end
+end
+if lt len zg_leu need
+z4 = enlarge zg_leu add mul need 2 64
+if ne z4 0
+ret false
+end
+end
+if lt len zg_lcls need
+z5 = enlarge zg_lcls add mul need 2 64
+if ne z5 0
+ret false
+end
+end
+if lt len zg_llbl n80
+z6 = enlarge zg_llbl add mul n80 2 2048
+if ne z6 0
+ret false
+end
 end
 ret true
 end
@@ -320,6 +405,74 @@ zp_dn_push 0
 end
 off = add off recl
 end
+end
+
+fn zp_has_omza bf view uchar * s ulong n ulong to bool
+if le n 5
+ret false
+end
+base = sub add s n 5
+for i ulong 5
+if ne get bf add base i get zg_t_omza_ext i
+ret false
+end
+end
+ret true
+end
+
+fn zp_omza_chunk bf view uchar * n ulong to void
+off = ulong 0
+while lt off n bound 9223372036854775807
+if gt add off 20 n
+break
+end
+recl = or ulong get bf add off 16 shl ulong get bf add off 17 8
+if lt recl 20
+break
+end
+if gt add off recl n
+break
+end
+ns = add off 19
+nl = ulong 0
+while lt add ns nl add off recl bound 4096
+if eq get bf add ns nl 0
+break
+end
+nl = add nl 1
+end
+if zp_has_omza bf ns nl
+stem = sub nl 5
+zp_do_push get zg_dnl 0
+for i ulong stem bound 4096
+zp_dn_push get bf add ns i
+end
+zp_dn_push 0
+end
+off = add off recl
+end
+end
+
+fn zp_scan_omza_p2 to bool
+bf = new uchar 32768 0
+fd = fopen zg_p2 0 get zg_p2l 0 16384 0
+if lt fd 0
+put zg_dnl 0 0
+put zg_dnc 0 0
+ret true
+end
+put zg_dnl 0 0
+put zg_dnc 0 0
+kr = long 0
+while true bound 9223372036854775807
+kr = getdnts int fd bf 0 32768
+if le kr 0
+break
+end
+zp_omza_chunk part bf 0 ulong kr ulong kr
+end
+xc = fclose int fd
+ret ge kr 0
 end
 
 fn zp_scan_lean_dir dir_p view uchar * to bool

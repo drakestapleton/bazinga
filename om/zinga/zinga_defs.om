@@ -66,6 +66,22 @@ global zg_bad ulong 1
 global zg_dnl ulong 1
 global zg_dnc ulong 1
 
+global zg_pol_set ulong 1
+global zg_pol_flags ulong 1
+global zg_pol_min_mdl ulong 1
+global zg_pol_max_eu ulong 1
+global zg_pol_min_q ulong 1
+global zg_pol_canary uchar 32
+global zg_pol_vpk uchar 32
+
+global zg_qcnt ulong 1
+global zg_omza uchar 832
+global zg_omza_buf uchar 1024
+global zg_lat_root uchar 32
+global zg_lat_stat ulong 8
+global zg_lcnt ulong 1
+global zg_wcnt ulong 1
+
 text zg_t_magic "OMZG01"
 text zg_t_dom "OMZG01-SIG-V1"
 text zg_t_omrc_magic "OMRC01"
@@ -74,13 +90,23 @@ text zg_t_omrc_sig "OMRC01_SIG_V1"
 text zg_t_wmagic "OMZGW1"
 text zg_t_umagic "OMZGU1"
 text zg_t_wk96 "OMZG96"
+text zg_t_amagic "OMZA01"
+text zg_t_adom "OMZA01-SIG-V1"
+text zg_t_omqt_magic "OMQT01"
 text zg_t_seg "/zinga.seg"
 text zg_t_segtmp "/zinga.seg.tmp"
 text zg_t_blobs "/blobs"
 text zg_t_blobs_s "/blobs/"
 text zg_t_front "/frontier.sha256"
+text zg_t_lat "/lattice"
+text zg_t_lat_s "/lattice/"
+text zg_t_lroot "/lattice.root"
+text zg_t_omza_ext ".omza"
 text zg_t_devnull "/dev/null"
 text zg_t_epath "PATH=/usr/bin:/bin"
 text zg_t_top "top"
 text zg_t_conf "conflict "
 text zg_lf_ext ".lean"
+text zg_m_lsync "ZINGA_LATTICE_SYNC_OK pulled="
+text zg_m_ls_p " pushed="
+text zg_m_ls_a " atoms="

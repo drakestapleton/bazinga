@@ -14,6 +14,16 @@ text zg_c_serve_udp "serve-udp"
 text zg_c_sync_udp "sync-udp"
 text zg_c_wake "wake"
 text zg_c_export "export-git"
+text zg_c_policy "policy"
+text zg_c_quar "quarantine"
+text zg_c_admit_atom "admit-atom"
+text zg_c_project "project"
+text zg_c_lunion "lattice-union"
+text zg_c_lsync "lattice-sync"
+text zg_c_lsync_udp "lattice-sync-udp"
+text zg_c_rsi_stats "rsi-stats"
+text zg_c_rsi_export "rsi-export"
+text zg_c_has_gene "has-gene"
 
 fn zg_cmd_eq a view uchar * n ulong b view uchar * to bool
 if ne n len b
@@ -83,6 +93,36 @@ ret zg_cmd_wake
 end
 if zg_cmd_eq cmd uc zg_c_export
 ret zg_cmd_export_git
+end
+if zg_cmd_eq cmd uc zg_c_policy
+ret zg_cmd_policy
+end
+if zg_cmd_eq cmd uc zg_c_quar
+ret zg_cmd_quarantine
+end
+if zg_cmd_eq cmd uc zg_c_admit_atom
+ret za_cmd_admit_atom
+end
+if zg_cmd_eq cmd uc zg_c_project
+ret za_cmd_project
+end
+if zg_cmd_eq cmd uc zg_c_lunion
+ret za_cmd_lattice_union
+end
+if zg_cmd_eq cmd uc zg_c_lsync
+ret zg_cmd_lattice_sync
+end
+if zg_cmd_eq cmd uc zg_c_lsync_udp
+ret zg_cmd_lattice_sync_udp
+end
+if zg_cmd_eq cmd uc zg_c_rsi_stats
+ret za_cmd_rsi_stats
+end
+if zg_cmd_eq cmd uc zg_c_rsi_export
+ret za_cmd_rsi_export
+end
+if zg_cmd_eq cmd uc zg_c_has_gene
+ret za_cmd_has_gene
 end
 zg_err zg_e_usage
 ret 60

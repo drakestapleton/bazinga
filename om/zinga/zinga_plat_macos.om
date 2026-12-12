@@ -13,6 +13,16 @@ global zg_dn uchar 524288
 global zg_do ulong 8192
 global zg_ublob uchar 4194304
 global zg_useg uchar 4194304
+global zg_qpk uchar 65536
+global zg_qact uchar 2048
+global zg_lids uchar 65536
+global zg_ltgt uchar 16384
+global zg_lwin uchar 16384
+global zg_lbh uchar 16384
+global zg_lmdl ulong 512
+global zg_leu ulong 512
+global zg_lcls ulong 512
+global zg_llbl uchar 40960
 
 global zp_rg uchar 128
 global zp_fn ulong 40
@@ -71,6 +81,22 @@ end
 
 fn zp_ensure_useg need ulong to bool
 ret le need len zg_useg
+end
+
+fn zp_ensure_qpk need ulong to bool
+ret le need len zg_qpk
+end
+
+fn zp_ensure_qact need ulong to bool
+ret le need len zg_qact
+end
+
+fn zp_ensure_lids need ulong to bool
+ret le need len zg_lids
+end
+
+fn zp_ensure_win need ulong to bool
+ret and le need len zg_lmdl le mul need 80 len zg_llbl
 end
 
 note --- libSystem call helpers ---
@@ -488,6 +514,60 @@ if ne get bf add base i get zg_lf_ext i
 ret false
 end
 end
+ret true
+end
+
+fn zp_has_omza bf view uchar * s ulong n ulong to bool
+if le n 5
+ret false
+end
+base = sub add s n 5
+for i ulong 5
+if ne get bf add base i get zg_t_omza_ext i
+ret false
+end
+end
+ret true
+end
+
+fn zp_scan_omza_p2 to bool
+db = new uchar 1056 0
+n = get zg_p2l 0
+if or eq n 0 ge n 4096
+ret false
+end
+put zg_p2 n 0
+dp = bitcast ulong zp_c1 15 bitcast ulong libptr zg_p2 0 4096
+if eq dp 0
+put zg_dnl 0 0
+put zg_dnc 0 0
+ret true
+end
+put zg_dnl 0 0
+put zg_dnc 0 0
+for step ulong 65536
+ent = bitcast ulong zp_c1 16 dp
+if eq ent 0
+break
+end
+r1 = zp_c3 2 bitcast ulong libptr db 0 1056 ent 21
+nlen = zp_u16_le db 18
+if gt nlen 1024
+nlen = 1024
+end
+if gt nlen 0
+r2 = zp_c3 2 bitcast ulong libptr db 21 1024 add ent 21 nlen
+if zp_has_omza part db 0 1056 21 nlen
+stem = sub nlen 5
+zp_do_push get zg_dnl 0
+for j ulong stem bound 1024
+zp_dn_push get db add 21 j
+end
+zp_dn_push 0
+end
+end
+end
+rc = zp_c1 17 dp
 ret true
 end
 

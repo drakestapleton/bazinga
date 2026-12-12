@@ -1,0 +1,44 @@
+# Droid-Net Confluent Proof Lattice & 3-Node Integration Receipt (2026-12-12)
+
+Scope: Pure Seeded OM-2 (`OMZG01` + `OMZA01` 832B Confluent Proof Lattice + `kind=6` Constitutional Policy Membrane + `OMQT01` 176B Quarantine) wired end-to-end across `bazinga`, `interplane-native`, `omega-droid-net`, `omega-fleet`, `omega-droids`, and live 3-node Spark <-> Pi 5 <-> MacBook mesh.
+
+## 1. Preserved Legacy Store & Binary Digests
+- Linux AArch64 `zinga` ELF SHA-256: `72246ff07720f61bfd3602f5d7cd0e365fdb7ff1afe4d680de5b43857ae59661`
+- macOS ARM64 `zinga-macos` Mach-O SHA-256: `9a883cf9296c211af584aadda09e4b7813b7388114c54f0db9b03244f97e13ba`
+- Preserved `yang` store (`zinga verify` across Spark, Pi 5 `:8850`, and MacBook):
+  `ZINGA_VERIFY_PASS records=6 promotes=4 refusals=0 active_grants=1 frontier=a8cb6f461fee6307dd11853f376d67e59518c2448507056af976134f0d2f10f5`
+
+## 2. Offline Verification Gates & Formal Proofs
+- `bazinga/tests/gate.sh` (Spark `aarch64`): `BAZINGA_GATE pass=125 fail=0`
+- `bazinga/tests/gate.sh` (`Z=./bin/zinga-x86_64 RUNNER=qemu-x86_64`): `BAZINGA_GATE pass=125 fail=0`
+- `work/interplane-native/tests/zinga-gate.sh`: `ZINGA_GATE pass=80 fail=0`
+- `bazinga/proofs/BazingaProtocolLaw.lean`: `lake env lean BazingaProtocolLaw.lean` -> `sorry_count=0`, `native_decide_count=0`, `warnings=0`, `decls=104`, `#print axioms` output verified (`[propext, Classical.choice, Quot.sound]` or `[]`):
+  - `'BazingaProtocolLaw.omza01_fields_ordered_within_832' does not depend on any axioms` (`[]`)
+  - `'BazingaProtocolLaw.pickBetter_comm_distinct' depends on axioms: [propext, Quot.sound]`
+  - `'BazingaProtocolLaw.mdl_winner_monotone_no_regression' depends on axioms: [propext, Quot.sound]`
+  - `'BazingaProtocolLaw.frozen_membrane_blocks_all_effects' depends on axioms: [propext, Classical.choice, Quot.sound]`
+  - `'BazingaProtocolLaw.quarantined_actor_excluded_from_frontier' depends on axioms: [propext, Classical.choice, Quot.sound]`
+  - `'BazingaProtocolLaw.strand_requires_canary_match' depends on axioms: [propext, Classical.choice, Quot.sound]`
+  - `broken_model_controls` / `negative_controls`: `'BazingaProtocolLaw.neg_ctrl_08_broken_frozen_membrane_bypass'` & `'BazingaProtocolLaw.neg_ctrl_10_broken_strand_canary_bypass'` depend on axioms: `[propext, Classical.choice, Quot.sound]`; all `neg_ctrl_01..neg_ctrl_10` refuted cleanly.
+- `omega-inspector scan --strict --json`: `CLEAN` on `bazinga/om/zinga/*.om`, `omega-droid-net/src/{droid_node,bazinga_droid_bridge}.om`, `omega-fleet/backend/bazinga_bridge.om`, `omega-droids/cockpit/src/droid_patrol_macos.om`; `omega-fleet` `make inspector-check`: `scanned=28 clean=25 advisory=3 blocked=0`.
+- `omega-droid-net/tests/gate_bazinga_bridge.sh` (`a64linux` + `qemu-x86_64`): `DROID_NET_BAZINGA_GATE pass=52 fail=0`
+- `omega-fleet` `./bin/fleet-gate 18591` (with `./bin/mock-llm 18591`): `FLEET-GATE PASS` (17/17 checks including `bazinga_lattice=OK`)
+- MacBook `omega-droid-patrol` (`Mach-O 64-bit executable arm64`, ad-hoc codesigned): `DROID_PATROL_OK`, `FLEET-MAC CHECK PASS`
+
+## 3. Live 3-Node End-to-End Tests (Spark <-> Pi 5 `:8852` <-> MacBook)
+- **Test A (Offline Concurrent Confluence):**
+  - Spark non-granted `spark_anon` admitted `code:kernel_a.om` (`mdl=128`), `gene:wx_add42` (`mdl=256`), `strand:repair.sp2` (`mdl=512`).
+  - Concurrently offline, MacBook non-granted `mac_anon` admitted `code:kernel_b.om` (`mdl=200`) and competing `code:kernel_a.om` (`mdl=640`).
+  - Bidirectional `zinga lattice-sync-udp` through Pi 5 (`:8852`) converged all 3 physical nodes to identical root:
+    `ZINGA_PROJECT_OK atoms=5 winners=4 code=2 gene=1 strand=1 refusals=0 filtered=0 frozen=0 root=65ddf5c312fe831550bf36797978ba57dcf17180ca23b38b63cbf33a9d4c05eb`
+  - Materialized `code:kernel_a.om` matched MacBook's `mdl=640` winner byte-for-byte.
+- **Test B (`omega-droid-net` Funnel + `OMQT01` + `W^X` + Encrypted `OMTN01` Tunnel):**
+  - Positive `wx-gene-check`: `rc=0` (`ZINGA_BRIDGE_WX_GENE_PASS`).
+  - Negative `funnel-admit` with 1-byte tampered `OMRC01`: `rc=61`, emitted `176B` `OMQT01` quarantine capsule (`seq=3`), subsequent admit by quarantined actor blocked `rc=32`.
+  - Encrypted `OMTN01` tunnel (`omega-droid-node-a64linux serve --bazinga-addr` + `bazinga-tunnel`) mirrored store with identical `lattice.root=2acc3d18b5547993d2dd6257eb78dd6a92d3616d3500f55397e334ce3416a12f`.
+- **Test C (Live `fleetd :18500` API):**
+  - `POST /api/v1/bazinga/sync` -> `sync_runs=2`, `lattice_root=2acc3d18b5547993d2dd6257eb78dd6a92d3616d3500f55397e334ce3416a12f`.
+  - `GET /api/v1/{bazinga/status,mesh/status,graph}` all returned valid JSON (`code=2`, `gene=1`, `strand=1`, `refusals=1`, `frozen=0`).
+- **Test D (`COLD_GUARDIAN` Freeze & Unfreeze from MacBook):**
+  - MacBook `COLD_GUARDIAN` (`droid-net-cold.seed` isolated on MacBook) signed `seq=4 flags=8` -> synced via Pi 5 -> Spark `fleetd` `frozen=1, filtered=5`, `wx-gene-check` blocked `rc=64`.
+  - MacBook `COLD_GUARDIAN` signed `seq=5 flags=7` -> synced via Pi 5 -> Spark `fleetd` `frozen=0, filtered=0`, `wx-gene-check` restored `rc=0`, final `lattice_root=f059c40a50e02c930a2f52647b0929ccdcb0e38b1c4f2c1d14a5039d9c4e318b`.

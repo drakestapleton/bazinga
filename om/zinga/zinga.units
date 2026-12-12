@@ -6,6 +6,7 @@ zinga/zinga_defs.om
 zinga/zinga_plat_linux.om
 zinga/zinga_io.om
 zinga/zinga_store.om
+zinga/zinga_lattice.om
 zinga/zinga_merge.om
 zinga/zinga_derive.om
 zinga/zinga_net.om

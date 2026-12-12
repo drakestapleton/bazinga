@@ -21,7 +21,25 @@ run_z() {
 }
 
 T=$(mktemp -d "${TMPDIR:-/tmp}/bazinga-gate.XXXXXX") || exit 2
-trap 'rm -rf "$T"' EXIT
+BG_PIDS=""
+run_bg() {
+  if [ -n "$RUNNER_BIN" ]; then
+    "$RUNNER_BIN" "$Z_BIN" "$@" > "$T/bg.out" 2> "$T/bg.err" &
+  else
+    "$Z_BIN" "$@" > "$T/bg.out" 2> "$T/bg.err" &
+  fi
+}
+
+cleanup_gate() {
+  for p in $BG_PIDS; do
+    kill "$p" 2>/dev/null || true
+  done
+  for p in $BG_PIDS; do
+    wait "$p" 2>/dev/null || true
+  done
+  rm -rf "$T"
+}
+trap cleanup_gate EXIT
 pass=0; fail=0
 
 check() {
@@ -46,9 +64,9 @@ if [ -x "$INSPECTOR" ]; then
     "$INSPECTOR" scan "$f" --strict --json | grep -q '"verdict":"CLEAN"' || sc_fail=1
   done
   if [ "$sc_fail" -eq 0 ]; then
-    pass=$((pass + 1)); echo "PASS inspector-strict-11-modules"
+    pass=$((pass + 1)); echo "PASS inspector-strict-all-modules"
   else
-    fail=$((fail + 1)); echo "FAIL inspector-strict-11-modules"
+    fail=$((fail + 1)); echo "FAIL inspector-strict-all-modules"
   fi
 fi
 
@@ -170,8 +188,9 @@ UDPPORT=$((PORT1 + 3))
 check keygen-agent2 0 run_z keygen "$T/agent2.seed" "$T/agent2.pub"
 check grant-agent2 0 run_z grant "$T/store" "$T/agent2.pub" "$T/hot.seed"
 
-run_z serve "$T/store" "$PORT1" 2 > "$T/srv1.log" 2> "$T/srv1.err" &
+if [ -n "$RUNNER_BIN" ]; then "$RUNNER_BIN" "$Z_BIN" serve "$T/store" "$PORT1" 2 > "$T/srv1.log" 2> "$T/srv1.err" & else "$Z_BIN" serve "$T/store" "$PORT1" 2 > "$T/srv1.log" 2> "$T/srv1.err" & fi
 SRV1_PID=$!
+BG_PIDS="$BG_PIDS $SRV1_PID"
 sleep 0.2
 
 check sync-cold-pull 0 run_z sync "$T/store_pull" 127.0.0.1 "$PORT1"
@@ -186,8 +205,9 @@ wait "$SRV1_PID" 2>/dev/null || true
 printf 'om2\nfn g to int\nret 99\nend\n' > "$T/atom2.om"
 check admit-on-pull 0 run_z admit "$T/store_pull" "$T/atom2.om" "$OMRC" 31000 710 256 "$T/agent2.seed"
 
-run_z serve "$T/store" "$PORT2" 3 > "$T/srv2.log" 2> "$T/srv2.err" &
+if [ -n "$RUNNER_BIN" ]; then "$RUNNER_BIN" "$Z_BIN" serve "$T/store" "$PORT2" 3 > "$T/srv2.log" 2> "$T/srv2.err" & else "$Z_BIN" serve "$T/store" "$PORT2" 3 > "$T/srv2.log" 2> "$T/srv2.err" & fi
 SRV2_PID=$!
+BG_PIDS="$BG_PIDS $SRV2_PID"
 sleep 0.2
 
 printf 'OMZGW1\x04' > "$T/bad_blob_req"
@@ -220,8 +240,9 @@ cmp -s "$T/store/frontier.sha256" "$T/store_pull/frontier.sha256" && { pass=$((p
 
 # 15. Negative control: diverged frontier refused (rc=52)
 check init-div-store 0 run_z init "$T/store_div" "$T/cold.seed" "$T/hot.pub"
-run_z serve "$T/store_div" "$PORT3" 1 > "$T/srv3.log" 2> "$T/srv3.err" &
+if [ -n "$RUNNER_BIN" ]; then "$RUNNER_BIN" "$Z_BIN" serve "$T/store_div" "$PORT3" 1 > "$T/srv3.log" 2> "$T/srv3.err" & else "$Z_BIN" serve "$T/store_div" "$PORT3" 1 > "$T/srv3.log" 2> "$T/srv3.err" & fi
 SRV3_PID=$!
+BG_PIDS="$BG_PIDS $SRV3_PID"
 sleep 0.2
 check init-div-peer 0 run_z init "$T/store_div2" "$T/hot.seed" "$T/cold.pub"
 check neg-sync-diverged 52 run_z sync "$T/store_div2" 127.0.0.1 "$PORT3"
@@ -233,8 +254,9 @@ grep -q 'ZINGA_WAKE_SENT bytes=96' "$T/out" && { pass=$((pass+1)); echo "PASS wa
 
 UDP1=$((PORT1 + 10))
 UDP2=$((PORT1 + 11))
-run_z serve-udp "$T/store" "$UDP1" 0 > "$T/usrv1.log" 2> "$T/usrv1.err" &
+if [ -n "$RUNNER_BIN" ]; then "$RUNNER_BIN" "$Z_BIN" serve-udp "$T/store" "$UDP1" 0 > "$T/usrv1.log" 2> "$T/usrv1.err" & else "$Z_BIN" serve-udp "$T/store" "$UDP1" 0 > "$T/usrv1.log" 2> "$T/usrv1.err" & fi
 USRV1_PID=$!
+BG_PIDS="$BG_PIDS $USRV1_PID"
 sleep 0.2
 
 check sync-udp-cold-pull 0 run_z sync-udp "$T/store_upull" 127.0.0.1 "$UDP1"
@@ -294,8 +316,9 @@ check verify-udp-pushed-srv 0 run_z verify "$T/store"
 grep -q 'records=10 promotes=3 refusals=3 active_grants=1' "$T/out" && { pass=$((pass+1)); echo "PASS verify-udp-pushed-srv-counts"; } || { fail=$((fail+1)); echo "FAIL verify-udp-pushed-srv-counts: $(cat "$T/out")"; }
 cmp -s "$T/store/frontier.sha256" "$T/store_upull/frontier.sha256" && { pass=$((pass+1)); echo "PASS sync-udp-push-frontier-match"; } || { fail=$((fail+1)); echo "FAIL sync-udp-push-frontier-match"; }
 
-run_z serve-udp "$T/store_div" "$UDP2" 1 > "$T/usrv2.log" 2> "$T/usrv2.err" &
+if [ -n "$RUNNER_BIN" ]; then "$RUNNER_BIN" "$Z_BIN" serve-udp "$T/store_div" "$UDP2" 1 > "$T/usrv2.log" 2> "$T/usrv2.err" & else "$Z_BIN" serve-udp "$T/store_div" "$UDP2" 1 > "$T/usrv2.log" 2> "$T/usrv2.err" & fi
 USRV2_PID=$!
+BG_PIDS="$BG_PIDS $USRV2_PID"
 sleep 0.2
 check neg-sync-udp-diverged 52 run_z sync-udp "$T/store_div2" 127.0.0.1 "$UDP2"
 kill "$USRV2_PID" 2>/dev/null || true
@@ -327,6 +350,109 @@ if [ -x "$LEAN_BIN" ]; then
     fail=$((fail + 1)); echo "FAIL lean4-bazinga-protocol-law: $(cat "$T/lean.out")"
   fi
 fi
+
+# 19. Confluent Proof Lattice (OMZA01), Constitutional Policy Membrane, Quarantine, Sync & Freeze
+check keygen-anon1 0 run_z keygen "$T/anon1.seed" "$T/anon1.pub"
+check keygen-anon2 0 run_z keygen "$T/anon2.seed" "$T/anon2.pub"
+CANARY_HEX=$(printf 'c0de0000c0de0000%.0s' 1 2 3 4)
+ZERO_HEX="zero"
+printf 'fn kernel_a to int\nret 1\nend\n' > "$T/ka1.om"
+printf 'fn kernel_a to int\nret 2\nend\n' > "$T/ka2.om"
+printf 'fn kernel_b to int\nret 3\nend\n' > "$T/kb.om"
+printf 'wx_gene_bytes_v1' > "$T/gene1.bin"
+printf 'sp2_strand_v1' > "$T/strand1.sp2"
+
+# Init two independent stores sharing identical Dual-Root genesis
+check lat-init-a 0 run_z init "$T/lat_a" "$T/hot.seed" "$T/cold.pub"
+check lat-init-b 0 run_z init "$T/lat_b" "$T/hot.seed" "$T/cold.pub"
+# Constitutional Policy: flags=7 (permissionless=1 + auto_gene=2 + auto_strand=4), min_mdl=64
+check neg-nonroot-policy 31 run_z policy "$T/lat_a" 7 64 0 0 "$CANARY_HEX" "$ZERO_HEX" "$T/agent.seed"
+check policy-init-a 0 run_z policy "$T/lat_a" 7 64 0 0 "$CANARY_HEX" "$ZERO_HEX" "$T/hot.seed"
+check policy-init-b 0 run_z policy "$T/lat_b" 7 64 0 0 "$CANARY_HEX" "$ZERO_HEX" "$T/hot.seed"
+
+# Offline permissionless admit-atom on A and B concurrently with fresh non-granted keys!
+check admit-atom-a-code 0 run_z admit-atom "$T/lat_a" code "code:kernel_a.om" "$T/ka1.om" "$OMRC" 1000 100 128 4 "$ZERO_HEX" "$T/anon1.seed"
+check admit-atom-a-gene 0 run_z admit-atom "$T/lat_a" gene "gene:wx_add42" "$T/gene1.bin" "$OMRC" 500 50 256 4 "$ZERO_HEX" "$T/anon1.seed"
+check admit-atom-a-strand 0 run_z admit-atom "$T/lat_a" strand "strand:repair.sp2" "$T/strand1.sp2" "$OMRC" 800 80 512 4 "$CANARY_HEX" "$T/anon1.seed"
+
+# Refusal capture on bad OMRC, below-min MDL, wrong strand canary
+printf 'CORRUPT_OMRC' > "$T/bad.omrc"
+check neg-atom-bad-omrc 41 run_z admit-atom "$T/lat_a" code "code:bad.om" "$T/ka1.om" "$T/bad.omrc" 100 10 128 4 "$ZERO_HEX" "$T/anon1.seed"
+check neg-atom-low-mdl 42 run_z admit-atom "$T/lat_a" code "code:lowmdl.om" "$T/ka1.om" "$OMRC" 100 10 32 4 "$ZERO_HEX" "$T/anon1.seed"
+WRONG_CAN=$(printf 'dead0000dead0000%.0s' 1 2 3 4)
+check neg-atom-bad-canary 43 run_z admit-atom "$T/lat_a" strand "strand:bad.sp2" "$T/strand1.sp2" "$OMRC" 100 10 128 4 "$WRONG_CAN" "$T/anon1.seed"
+
+# Store B independently admits kernel_b + a HIGHER-MDL optimization of kernel_a (640 > 128)
+check admit-atom-b-codeb 0 run_z admit-atom "$T/lat_b" code "code:kernel_b.om" "$T/kb.om" "$OMRC" 900 90 200 4 "$ZERO_HEX" "$T/anon2.seed"
+check admit-atom-b-ka-win 0 run_z admit-atom "$T/lat_b" code "code:kernel_a.om" "$T/ka2.om" "$OMRC" 700 70 640 4 "$ZERO_HEX" "$T/anon2.seed"
+
+# Commutative lattice-union (A U B = B U A) and higher-MDL winner verification
+check lunion-ab 0 run_z lattice-union "$T/lat_a" "$T/lat_b" "$T/lat_u1"
+check lunion-ba 0 run_z lattice-union "$T/lat_b" "$T/lat_a" "$T/lat_u2"
+cmp -s "$T/lat_u1/lattice.root" "$T/lat_u2/lattice.root" && { pass=$((pass+1)); echo "PASS lattice-union-commutative-root"; } || { fail=$((fail+1)); echo "FAIL lattice-union-commutative-root"; }
+check project-u1-out 0 run_z project "$T/lat_u1" "$T/lat_u1_out"
+grep -q 'winners=4 code=2 gene=1 strand=1 refusals=3 filtered=0 frozen=0' "$T/out" && { pass=$((pass+1)); echo "PASS project-counts-and-refusals"; } || { fail=$((fail+1)); echo "FAIL project-counts-and-refusals: $(cat "$T/out")"; }
+cmp -s "$T/lat_u1_out/code/code:kernel_a.om" "$T/ka2.om" && { pass=$((pass+1)); echo "PASS project-mdl640-winner-materialized"; } || { fail=$((fail+1)); echo "FAIL project-mdl640-winner-materialized"; }
+
+# has-gene positive check + quarantine check
+GENE1_SHA=$(sha256sum "$T/gene1.bin" | awk '{print $1}')
+check has-gene-active 0 run_z has-gene "$T/lat_u1" "$GENE1_SHA"
+
+# Bidirectional lattice-sync-udp across diverged stores + wire tamper negative control
+LUDP=$((34000 + ($$ % 4000)))
+if [ -n "$RUNNER_BIN" ]; then "$RUNNER_BIN" "$Z_BIN" serve-udp "$T/lat_a" "$LUDP" 0 > "$T/lusrv.log" 2> "$T/lusrv.err" & else "$Z_BIN" serve-udp "$T/lat_a" "$LUDP" 0 > "$T/lusrv.log" 2> "$T/lusrv.err" & fi
+LUSRV_PID=$!
+BG_PIDS="$BG_PIDS $LUSRV_PID"
+sleep 0.2
+check lattice-sync-udp-ab 0 run_z lattice-sync-udp "$T/lat_b" 127.0.0.1 "$LUDP"
+BAD_PUSH_ATOM=$(python3 - "$LUDP" <<'PY'
+import socket, struct, sys
+p = int(sys.argv[1])
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.bind(('127.0.0.1', 0)); s.settimeout(2.0); lp = s.getsockname()[1]
+hdr = b'OMZGU1' + bytes([9, 0]) + struct.pack('<I', 88) + socket.inet_aton('127.0.0.1') + struct.pack('>H', lp) + b'\x00\x00'
+s.sendto(hdr + b'BADATOM' + b'\x00'*825, ('127.0.0.1', p))
+rep, _ = s.recvfrom(128)
+print(f"{rep[6]:02x}")
+PY
+)
+[ "$BAD_PUSH_ATOM" = "fe" ] && { pass=$((pass+1)); echo "PASS neg-udp-push-atom-tamper (reply=0xfe)"; } || { fail=$((fail+1)); echo "FAIL neg-udp-push-atom-tamper: '$BAD_PUSH_ATOM'"; }
+kill "$LUSRV_PID" 2>/dev/null || true
+wait "$LUSRV_PID" 2>/dev/null || true
+check project-lat-a-post-udp 0 run_z project "$T/lat_a"
+cmp -s "$T/lat_a/lattice.root" "$T/lat_b/lattice.root" && { pass=$((pass+1)); echo "PASS lattice-sync-udp-confluent"; } || { fail=$((fail+1)); echo "FAIL lattice-sync-udp-confluent"; }
+cmp -s "$T/lat_a/lattice.root" "$T/lat_u1/lattice.root" && { pass=$((pass+1)); echo "PASS lattice-sync-udp-matches-union"; } || { fail=$((fail+1)); echo "FAIL lattice-sync-udp-matches-union"; }
+
+# Bidirectional lattice-sync TCP check into a fresh init+policy store
+LTCP=$((38000 + ($$ % 4000)))
+check lat-init-c 0 run_z init "$T/lat_c" "$T/hot.seed" "$T/cold.pub"
+if [ -n "$RUNNER_BIN" ]; then "$RUNNER_BIN" "$Z_BIN" serve "$T/lat_a" "$LTCP" 1 > "$T/ltsrv.log" 2> "$T/ltsrv.err" & else "$Z_BIN" serve "$T/lat_a" "$LTCP" 1 > "$T/ltsrv.log" 2> "$T/ltsrv.err" & fi
+LTSRV_PID=$!
+BG_PIDS="$BG_PIDS $LTSRV_PID"
+sleep 0.2
+check lattice-sync-tcp-ca 0 run_z lattice-sync "$T/lat_c" 127.0.0.1 "$LTCP"
+wait "$LTSRV_PID" 2>/dev/null || true
+cmp -s "$T/lat_c/lattice.root" "$T/lat_a/lattice.root" && { pass=$((pass+1)); echo "PASS lattice-sync-tcp-confluent"; } || { fail=$((fail+1)); echo "FAIL lattice-sync-tcp-confluent"; }
+
+# OMQT01 quarantine excludes quarantined actor's atoms & blocks future admits
+printf 'OMQT01' > "$T/fake.omqt"
+printf '\x00%.0s' $(seq 1 170) >> "$T/fake.omqt"
+check quarantine-anon2 0 run_z quarantine "$T/lat_c" "$T/anon2.pub" "$T/fake.omqt" 1 "$T/hot.seed"
+check neg-quarantined-admit 32 run_z admit-atom "$T/lat_c" code "code:blocked.om" "$T/kb.om" "$OMRC" 100 10 900 4 "$ZERO_HEX" "$T/anon2.seed"
+check project-post-quarantine 0 run_z project "$T/lat_c"
+grep -q 'winners=3' "$T/out" && { pass=$((pass+1)); echo "PASS quarantine-excludes-actor-from-frontier"; } || { fail=$((fail+1)); echo "FAIL quarantine-excludes-actor-from-frontier: $(cat "$T/out")"; }
+
+# COLD_GUARDIAN emergency FROZEN policy blocks all effects (has-gene rc=64, frozen=1)
+check cold-freeze 0 run_z policy "$T/lat_c" 8 64 0 0 "$CANARY_HEX" "$ZERO_HEX" "$T/cold.seed"
+check neg-has-gene-frozen 64 run_z has-gene "$T/lat_c" "$GENE1_SHA"
+check project-frozen-check 0 run_z project "$T/lat_c"
+grep -q 'frozen=1' "$T/out" && { pass=$((pass+1)); echo "PASS cold-guardian-freeze-membrane"; } || { fail=$((fail+1)); echo "FAIL cold-guardian-freeze-membrane: $(cat "$T/out")"; }
+
+# RSI stats + TSV export
+check rsi-stats 0 run_z rsi-stats "$T/lat_c"
+grep -q 'proven=5 refusals=3' "$T/out" && { pass=$((pass+1)); echo "PASS rsi-stats-counts"; } || { fail=$((fail+1)); echo "FAIL rsi-stats-counts: $(cat "$T/out")"; }
+check rsi-export 0 run_z rsi-export "$T/lat_c" "$T/rsi.tsv"
+[ "$(wc -l < "$T/rsi.tsv")" -eq 8 ] && { pass=$((pass+1)); echo "PASS rsi-export-rows-8"; } || { fail=$((fail+1)); echo "FAIL rsi-export-rows-8: $(wc -l < "$T/rsi.tsv")"; }
 
 echo "BAZINGA_GATE pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

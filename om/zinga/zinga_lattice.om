@@ -1,0 +1,1410 @@
+note zinga_lattice.om: Pure-OM-2 Confluent Proof Lattice (832B OMZA01 Proven Atoms + Constitutional Policy Membrane + Deterministic Projection + RSI Export).
+note Zero C, zero libc, zero Python, 100% bounded loops, strict omega-inspector clean.
+
+const ZA_SZ ulong 832
+const ZA_CLS_CODE ulong 1
+const ZA_CLS_GENE ulong 2
+const ZA_CLS_STRAND ulong 3
+const ZA_CLS_REFUSAL ulong 4
+
+text zg_t_cls_code "code"
+text zg_t_cls_gene "gene"
+text zg_t_cls_strand "strand"
+text zg_t_cls_refusal "refusal"
+text zg_t_slash "/"
+text zg_t_slash_dot "/."
+text zg_t_manifest "/MANIFEST.tsv"
+text zg_t_dir_code "/code"
+text zg_t_dir_gene "/gene"
+text zg_t_dir_strand "/strand"
+text zg_t_dir_code_s "/code/"
+text zg_t_dir_gene_s "/gene/"
+text zg_t_dir_strand_s "/strand/"
+text zg_t_dotdot ".."
+text zg_e_omza "REFUSED: OMZA01 atom malformed, bad OMRC01, or Ed25519 signature invalid"
+text zg_e_canary "REFUSED_LOGGED: ATOM_STRAND canary mismatch against active policy (recorded as ATOM_REFUSAL)"
+text zg_e_perm "REFUSED: permissionless admission disabled by Constitutional Policy"
+text zg_e_gene_no "REFUSED: gene not active in projected Bazinga frontier"
+text zg_e_root_mis "REFUSED: genesis root keys mismatch between stores"
+text zg_e_path "REFUSED: invalid or unsafe target label"
+text zg_m_atom_ok "ZINGA_ATOM_OK class="
+text zg_m_atom_id " id="
+text zg_m_atom_tg " target="
+text zg_m_atom_md " mdl="
+text zg_m_proj_ok "ZINGA_PROJECT_OK atoms="
+text zg_m_proj_wn " winners="
+text zg_m_proj_cd " code="
+text zg_m_proj_gn " gene="
+text zg_m_proj_st " strand="
+text zg_m_proj_rf " refusals="
+text zg_m_proj_fl " filtered="
+text zg_m_proj_fz " frozen="
+text zg_m_proj_rt " root="
+text zg_m_un_ok "ZINGA_UNION_OK atoms="
+text zg_m_rs_ok "ZINGA_RSI_STATS total="
+text zg_m_rs_pv " proven="
+text zg_m_rs_sr " seg_promotes="
+text zg_m_rs_sf " seg_refusals="
+text zg_m_re_ok "ZINGA_RSI_EXPORT_OK rows="
+text zg_m_gn_ok "ZINGA_GENE_ACTIVE root="
+
+fn za_u32 off ulong to uint
+b0 = uint get zg_omza off
+b1 = shl uint get zg_omza add off 1 8
+b2 = shl uint get zg_omza add off 2 16
+b3 = shl uint get zg_omza add off 3 24
+ret or or b0 b1 or b2 b3
+end
+
+fn za_put32 off ulong v uint to void
+put zg_omza off uchar and v 255
+put zg_omza add off 1 uchar and shr v 8 255
+put zg_omza add off 2 uchar and shr v 16 255
+put zg_omza add off 3 uchar and shr v 24 255
+end
+
+fn za_u64 off ulong to ulong
+r = ulong 0
+for i ulong 8
+r = or r shl ulong get zg_omza add off i mul i 8
+end
+ret r
+end
+
+fn za_put64 off ulong v ulong to void
+for i ulong 8
+put zg_omza add off i uchar and shr v mul i 8 255
+end
+end
+
+fn za_streq a view uchar * b view uchar * to bool
+if ne len a len b
+ret false
+end
+for i ulong len a bound 64
+if ne get a i get b i
+ret false
+end
+end
+ret true
+end
+
+fn za_parse_class idx ulong to ulong
+tb = new uchar 32 0
+n = zp_argread idx tb 32
+if le n 0
+ret 0
+end
+un = ulong n
+if eq un len zg_t_cls_code
+ok1 = true
+for i ulong un bound 32
+if ne get tb i get zg_t_cls_code i
+ok1 = false
+end
+end
+if ok1
+ret ZA_CLS_CODE
+end
+end
+if eq un len zg_t_cls_gene
+ok2 = true
+for i ulong un bound 32
+if ne get tb i get zg_t_cls_gene i
+ok2 = false
+end
+end
+if ok2
+ret ZA_CLS_GENE
+end
+end
+if eq un len zg_t_cls_strand
+ok3 = true
+for i ulong un bound 32
+if ne get tb i get zg_t_cls_strand i
+ok3 = false
+end
+end
+if ok3
+ret ZA_CLS_STRAND
+end
+end
+ret 0
+end
+
+fn za_label_len to ulong
+for i ulong 80
+if eq get zg_omza add 752 i 0
+ret i
+end
+end
+ret 80
+end
+
+fn za_label_safe buf view uchar * n ulong to bool
+if or eq n 0 gt n 79
+ret false
+end
+if eq get buf 0 47
+ret false
+end
+for i ulong n bound 80
+c = get buf i
+if or lt c 32 gt c 126
+ret false
+end
+if eq c 92
+ret false
+end
+if and lt add i 1 n and eq c 46 eq get buf add i 1 46
+ret false
+end
+end
+ret true
+end
+
+fn za_sha_omza dst edit uchar 32 to void
+for i ulong 832
+put sh_dat i get zg_omza i
+end
+sh_all 832
+for j ulong 32
+put dst j get sh_dig j
+end
+end
+
+fn za_sign_omza to void
+sd = new uchar 32 0
+mm = new uchar 65536 0
+sg = new uchar 64 0
+for i ulong 32
+put sd i get zg_seed i
+end
+dl = len zg_t_adom
+for i ulong dl bound 32
+put mm i get zg_t_adom i
+end
+put mm dl 0
+off = add dl 1
+for i ulong 176
+put mm add off i get zg_omza i
+end
+off2 = add off 176
+for i ulong 592
+put mm add off2 i get zg_omza add 240 i
+end
+ues_sign sd mm add off2 592 sg
+for j ulong 64
+put zg_omza add 176 j get sg j
+end
+end
+
+fn za_verify_omza_sig to bool
+pk = new uchar 32 0
+mm = new uchar 65536 0
+sg = new uchar 64 0
+dl = len zg_t_adom
+for i ulong dl bound 32
+put mm i get zg_t_adom i
+end
+put mm dl 0
+off = add dl 1
+for i ulong 176
+put mm add off i get zg_omza i
+end
+for k ulong 32
+put pk k get zg_omza add 112 k
+end
+for j ulong 64
+put sg j get zg_omza add 176 j
+end
+off2 = add off 176
+for i ulong 592
+put mm add off2 i get zg_omza add 240 i
+end
+ret eq edverify pk mm add off2 592 sg ulong 0 ulong 1
+end
+
+fn za_verify_omza_omrc to bool
+if not zp_ensure_buf 512
+exit 63
+end
+for i ulong 512
+put zg_buf i get zg_omza add 240 i
+end
+ret zg_verify_omrc_mem 512
+end
+
+fn za_verify_mem chk_blob ulong to ulong
+th = new uchar 32 0
+bh = new uchar 32 0
+lb = new uchar 80 0
+for i ulong 6
+if ne get zg_omza i get zg_t_amagic i
+ret 26
+end
+end
+if or ne get zg_omza 6 0 ne get zg_omza 7 0
+ret 26
+end
+if ne za_u32 8 1
+ret 26
+end
+cls = ulong za_u32 12
+if or lt cls 1 gt cls 4
+ret 26
+end
+ll = za_label_len
+for i ulong ll bound 80
+put lb i get zg_omza add 752 i
+end
+if not za_label_safe lb ll
+ret 26
+end
+for i ulong ll bound 80
+put sh_dat i get lb i
+end
+sh_all ll
+for i ulong 32
+put th i get zg_omza add 16 i
+put bh i get zg_omza add 48 i
+if ne get sh_dig i get th i
+ret 26
+end
+end
+if not za_verify_omza_sig
+ret 24
+end
+if ne cls ZA_CLS_REFUSAL
+if not za_verify_omza_omrc
+ret 41
+end
+if eq za_u64 160 0
+ret 42
+end
+if eq chk_blob 1
+if not zg_check_blob_disk bh
+ret 25
+end
+end
+end
+ret 0
+end
+
+fn za_load_omza_hex hex_off ulong to bool
+p1 = zg_p1_join zg_t_lat_s
+n = get zg_p2l 0
+need = add n 69
+if gt need 4095
+ret false
+end
+for i ulong 64
+put zg_p2 add n i get zg_dn add hex_off i
+end
+put zg_p2l 0 add n 64
+for j ulong 5
+put zg_p2 add add n 64 j get zg_t_omza_ext j
+end
+put zg_p2l 0 add n 69
+bn = zg_load_p2
+if ne bn long ZA_SZ
+ret false
+end
+for k ulong ZA_SZ
+put zg_omza k get zg_buf k
+end
+ret true
+end
+
+fn za_load_omza_id aid view uchar 32 to bool
+p1 = zg_p1_join zg_t_lat_s
+p2 = zg_p2_app_hex32 aid
+n = get zg_p2l 0
+if gt add n 5 4095
+ret false
+end
+for j ulong 5
+put zg_p2 add n j get zg_t_omza_ext j
+end
+put zg_p2l 0 add n 5
+bn = zg_load_p2
+if ne bn long ZA_SZ
+ret false
+end
+for k ulong ZA_SZ
+put zg_omza k get zg_buf k
+end
+ret true
+end
+
+fn za_save_omza_id aid view uchar 32 to bool
+pl = zg_p1_join zg_t_lat
+md = zp_mkdir_p2
+p1 = zg_p1_join zg_t_lat_s
+p2 = zg_p2_app_hex32 aid
+n = get zg_p2l 0
+if gt add n 5 4095
+ret false
+end
+for j ulong 5
+put zg_p2 add n j get zg_t_omza_ext j
+end
+put zg_p2l 0 add n 5
+if not zp_ensure_buf ZA_SZ
+exit 63
+end
+for k ulong ZA_SZ
+put zg_buf k get zg_omza k
+end
+ret zg_write_p2_buf ZA_SZ 420
+end
+
+fn za_write_root_disk to void
+plf = zg_p1_join zg_t_lroot
+rh = new uchar 65 0
+for i ulong 32
+b = uint get zg_lat_root i
+put rh mul i 2 sh_hexd and shr b 4 15
+put rh add mul i 2 1 sh_hexd and b 15
+end
+put rh 64 10
+okf = zg_write_p2_raw rh 65 420
+end
+
+fn za_cmp32 a view uchar 32 b view uchar 32 to long
+for i ulong 32
+xa = get a i
+xb = get b i
+if lt xa xb
+ret -1
+end
+if gt xa xb
+ret 1
+end
+end
+ret 0
+end
+
+fn za_pol_accepts_atom cls ulong mdl ulong eu ulong qfl ulong to bool
+ak = new uchar 32 0
+can = new uchar 32 0
+pc = new uchar 32 0
+vp = new uchar 32 0
+okp = new uchar 32 0
+for i ulong 32
+put ak i get zg_omza add 112 i
+put can i get zg_omza add 80 i
+put pc i get zg_pol_canary i
+put vp i get zg_pol_vpk i
+put okp i get zg_omza add 624 i
+end
+if zg_is_quarantined ak
+ret false
+end
+if eq get zg_pol_set 0 0
+ret true
+end
+fl = get zg_pol_flags 0
+if ne and fl 8 0
+ret false
+end
+if and eq and fl 1 0 not zg_is_authorized ak
+ret false
+end
+if not zg_is_zero32 vp
+if and eq and fl 1 0 not zg_eq32 okp vp
+ret false
+end
+end
+if lt mdl get zg_pol_min_mdl 0
+ret false
+end
+maxeu = get zg_pol_max_eu 0
+if and gt maxeu 0 gt eu maxeu
+ret false
+end
+q = and qfl 255
+if lt q get zg_pol_min_q 0
+ret false
+end
+if and eq cls ZA_CLS_GENE eq and fl 2 0
+ret false
+end
+if eq cls ZA_CLS_STRAND
+if eq and fl 4 0
+ret false
+end
+if not zg_is_zero32 pc
+if not zg_eq32 can pc
+ret false
+end
+end
+end
+ret true
+end
+
+fn za_find_target cnt ulong th view uchar 32 to long
+cv = new uchar 32 0
+for i ulong cnt bound 9223372036854775807
+off = mul i 32
+for j ulong 32
+put cv j get zg_ltgt add off j
+end
+if zg_eq32 cv th
+ret long i
+end
+end
+ret -1
+end
+
+fn za_atom_beats idx ulong new_mdl ulong new_eu ulong new_id view uchar 32 to bool
+old_mdl = get zg_lmdl idx
+if gt new_mdl old_mdl
+ret true
+end
+if lt new_mdl old_mdl
+ret false
+end
+old_eu = get zg_leu idx
+if lt new_eu old_eu
+ret true
+end
+if gt new_eu old_eu
+ret false
+end
+old_id = new uchar 32 0
+off = mul idx 32
+for i ulong 32
+put old_id i get zg_lwin add off i
+end
+ret lt za_cmp32 new_id old_id 0
+end
+
+fn za_set_winner idx ulong aid view uchar 32 to void
+off = mul idx 32
+lo = mul idx 80
+for i ulong 32
+p_d = add off i
+put zg_ltgt p_d get zg_omza add 16 i
+put zg_lwin p_d get aid i
+put zg_lbh p_d get zg_omza add 48 i
+end
+put zg_lmdl idx za_u64 160
+put zg_leu idx za_u64 144
+put zg_lcls idx ulong za_u32 12
+for j ulong 80
+ld = add lo j
+ls = add 752 j
+put zg_llbl ld get zg_omza ls
+end
+end
+
+fn za_sort_winners lim ulong idx_arr edit ulong 2048 to void
+k_a = new uchar 32 0
+k_b = new uchar 32 0
+for i ulong lim bound 2048
+put idx_arr i i
+end
+for i ulong lim bound 2048
+cur = get idx_arr i
+j = i
+while gt j 0 bound 2048
+pv = get idx_arr sub j 1
+oa = mul pv 32
+ob = mul cur 32
+for b ulong 32
+put k_a b get zg_ltgt add oa b
+put k_b b get zg_ltgt add ob b
+end
+if le za_cmp32 k_a k_b 0
+break
+end
+put idx_arr j pv
+j = sub j 1
+end
+put idx_arr j cur
+end
+end
+
+fn za_compute_root wcnt ulong to void
+idx_arr = new ulong 2048 0
+lim = wcnt
+if gt lim 2048
+lim = 2048
+end
+za_sort_winners lim idx_arr
+need = add 32 mul lim 64
+if gt need 65536
+need = 65536
+end
+for pi ulong 32
+put sh_dat pi get zg_prev pi
+end
+pos = ulong 32
+for s ulong lim bound 2048
+if gt add pos 64 65536
+break
+end
+wi = get idx_arr s
+off = mul wi 32
+for k ulong 32
+put sh_dat add pos k get zg_ltgt add off k
+put sh_dat add add pos 32 k get zg_lwin add off k
+end
+pos = add pos 64
+end
+sh_all pos
+for r ulong 32
+put zg_lat_root r get sh_dig r
+end
+end
+
+fn za_project_count_classes wcnt ulong to void
+cw = ulong 0
+gw = ulong 0
+sw = ulong 0
+for w ulong wcnt bound 9223372036854775807
+wc = get zg_lcls w
+if eq wc ZA_CLS_CODE
+cw = add cw 1
+end
+if eq wc ZA_CLS_GENE
+gw = add gw 1
+end
+if eq wc ZA_CLS_STRAND
+sw = add sw 1
+end
+end
+put zg_lat_stat 2 cw
+put zg_lat_stat 3 gw
+put zg_lat_stat 4 sw
+end
+
+fn za_project_step hex_s view uchar 64 chk_blobs ulong wcnt_p edit ulong 1 to ulong
+aid = new uchar 32 0
+exp_id = new uchar 32 0
+th = new uchar 32 0
+if not zg_parse_hex32_str hex_s 0 64 exp_id
+ret 26
+end
+za_sha_omza aid
+if not zg_eq32 aid exp_id
+ret 26
+end
+vrc = za_verify_mem chk_blobs
+if ne vrc 0
+ret vrc
+end
+cls = ulong za_u32 12
+if eq cls ZA_CLS_REFUSAL
+put zg_lat_stat 5 add get zg_lat_stat 5 1
+ret 0
+end
+mdl = za_u64 160
+eu = za_u64 144
+qfl = za_u64 168
+if not za_pol_accepts_atom cls mdl eu qfl
+put zg_lat_stat 6 add get zg_lat_stat 6 1
+ret 0
+end
+for k ulong 32
+put th k get zg_omza add 16 k
+end
+wc = get wcnt_p 0
+ti = za_find_target wc th
+if lt ti 0
+za_set_winner wc aid
+put wcnt_p 0 add wc 1
+else
+if za_atom_beats ulong ti mdl eu aid
+za_set_winner ulong ti aid
+end
+end
+ret 0
+end
+
+fn za_project_mem chk_blobs ulong to ulong
+hex_s = new uchar 64 0
+aid = new uchar 32 0
+wcnt_p = new ulong 1 0
+for s ulong 8
+put zg_lat_stat s 0
+end
+put zg_wcnt 0 0
+put zg_lcnt 0 0
+rc = zg_replay 0
+if ne rc 0
+ret rc
+end
+pl = zg_p1_join zg_t_lat
+if not zp_scan_omza_p2
+ret 62
+end
+n_atoms = get zg_dnc 0
+put zg_lat_stat 0 n_atoms
+put zg_lcnt 0 n_atoms
+if gt n_atoms 0
+if not zp_ensure_lids mul n_atoms 32
+exit 63
+end
+if not zp_ensure_win n_atoms
+exit 63
+end
+end
+put wcnt_p 0 0
+for i ulong n_atoms bound 9223372036854775807
+doff = get zg_do i
+for hi ulong 64
+put hex_s hi get zg_dn add doff hi
+end
+if not za_load_omza_hex doff
+ret 26
+end
+src = za_project_step hex_s chk_blobs wcnt_p
+if ne src 0
+ret src
+end
+za_sha_omza aid
+lbase = mul i 32
+for li ulong 32
+put zg_lids add lbase li get aid li
+end
+end
+wcnt = get wcnt_p 0
+put zg_wcnt 0 wcnt
+put zg_lat_stat 1 wcnt
+za_project_count_classes wcnt
+za_compute_root wcnt
+za_write_root_disk
+ret 0
+end
+
+fn za_copy_id_p1_p3 out_idx ulong sub_p view uchar * to bool
+no = zp_argread_p3 out_idx 4095
+if or le no 0 ge no 4095
+ret false
+end
+put zg_p3l 0 ulong no
+sl = len sub_p
+if gt add ulong no sl 4095
+ret false
+end
+for i ulong sl bound 4096
+put zg_p2 add ulong no i get sub_p i
+end
+for i ulong ulong no bound 4096
+put zg_p2 i get zg_p3 i
+end
+put zg_p2l 0 add ulong no sl
+ret true
+end
+
+fn za_mat_one out_idx ulong w ulong to bool
+bh = new uchar 32 0
+wc = get zg_lcls w
+off = mul w 32
+for k ulong 32
+put bh k get zg_lbh add off k
+end
+p1 = zg_p1_join zg_t_blobs_s
+p2 = zg_p2_app_hex32 bh
+bn = zg_load_p2
+if lt bn 0
+ret false
+end
+ok_dir = za_copy_id_p1_p3 out_idx zg_t_dir_code_s
+if eq wc ZA_CLS_GENE
+ok_dir = za_copy_id_p1_p3 out_idx zg_t_dir_gene_s
+end
+if eq wc ZA_CLS_STRAND
+ok_dir = za_copy_id_p1_p3 out_idx zg_t_dir_strand_s
+end
+if not ok_dir
+ret false
+end
+cur = get zg_p2l 0
+lo = mul w 80
+for j ulong 80
+ch = get zg_llbl add lo j
+if eq ch 0
+break
+end
+if eq ch 47
+ch = 95
+end
+if ge cur 4095
+ret false
+end
+put zg_p2 cur ch
+cur = add cur 1
+end
+put zg_p2l 0 cur
+ret zg_write_p2_buf ulong bn 420
+end
+
+fn za_materialize out_idx ulong wcnt ulong to bool
+if not za_copy_id_p1_p3 out_idx zg_t_slash
+ret false
+end
+m0 = zp_mkdir_p2
+if not za_copy_id_p1_p3 out_idx zg_t_dir_code
+ret false
+end
+m1 = zp_mkdir_p2
+if not za_copy_id_p1_p3 out_idx zg_t_dir_gene
+ret false
+end
+m2 = zp_mkdir_p2
+if not za_copy_id_p1_p3 out_idx zg_t_dir_strand
+ret false
+end
+m3 = zp_mkdir_p2
+for w ulong wcnt bound 9223372036854775807
+if not za_mat_one out_idx w
+ret false
+end
+end
+ret true
+end
+
+fn za_emit_omza_ok cls ulong aid view uchar 32 lbl view uchar * ll ulong mdl ulong to void
+lr = new uchar 32 0
+for i ulong 32
+put lr i get zg_lat_root i
+end
+put zg_on 0 0
+zg_ot zg_m_atom_ok
+if eq cls ZA_CLS_CODE
+zg_ot zg_t_cls_code
+end
+if eq cls ZA_CLS_GENE
+zg_ot zg_t_cls_gene
+end
+if eq cls ZA_CLS_STRAND
+zg_ot zg_t_cls_strand
+end
+zg_ot zg_m_atom_id
+zg_ohex32 aid
+zg_ot zg_m_atom_tg
+for j ulong ll bound 80
+zg_ob get lbl j
+end
+zg_ot zg_m_atom_md
+zg_odec mdl
+zg_ot zg_m_proj_rt
+zg_ohex32 lr
+zg_ob 10
+zg_oflush 1
+end
+
+fn za_prep_omza cls ulong lbl view uchar * ln ulong can view uchar 32 to void
+for z ulong 832
+put zg_omza z 0
+end
+for i ulong 6
+put zg_omza i get zg_t_amagic i
+end
+za_put32 8 1
+za_put32 12 uint cls
+for i ulong ln bound 80
+put sh_dat i get lbl i
+put zg_omza add 752 i get lbl i
+end
+sh_all ln
+for i ulong 32
+put zg_omza add 16 i get sh_dig i
+put zg_omza add 80 i get can i
+put zg_omza add 112 i get zg_pub i
+end
+za_put64 144 zg_parse_u64 7
+za_put64 152 zg_parse_u64 8
+za_put64 160 zg_parse_u64 9
+za_put64 168 zg_parse_u64 10
+end
+
+fn za_load_admit_omrc to bool
+on = zg_load_arg 6
+if lt on 0
+zg_err zg_e_io
+ret false
+end
+cp_n = ulong on
+if gt cp_n 512
+cp_n = 512
+end
+for i ulong cp_n bound 512
+put zg_omza add 240 i get zg_buf i
+end
+ret true
+end
+
+fn za_check_admit_gates cls ulong mdl ulong can view uchar 32 to int
+aid = new uchar 32 0
+pc = new uchar 32 0
+if not za_load_admit_omrc
+ret 62
+end
+omrc_ok = zg_verify_omrc_mem ulong get zg_bn 0
+an = zg_load_arg 5
+if lt an 0
+zg_err zg_e_io
+ret 62
+end
+zg_sha_buf ulong an
+for i ulong 32
+put zg_omza add 48 i get sh_dig i
+end
+can_ok = true
+if eq cls ZA_CLS_STRAND
+for ci ulong 32
+put pc ci get zg_pol_canary ci
+end
+if not zg_is_zero32 pc
+if not zg_eq32 can pc
+can_ok = false
+end
+end
+end
+min_mdl = ulong 1
+if eq get zg_pol_set 0 1
+if gt get zg_pol_min_mdl 0 1
+min_mdl = get zg_pol_min_mdl 0
+end
+end
+mdl_ok = ge mdl min_mdl
+if or not omrc_ok or not mdl_ok not can_ok
+za_put32 12 uint ZA_CLS_REFUSAL
+za_sign_omza
+za_sha_omza aid
+sv = za_save_omza_id aid
+if not omrc_ok
+zg_err zg_e_omrc
+ret 41
+end
+if not mdl_ok
+zg_err zg_e_mdl
+ret 42
+end
+zg_err zg_e_canary
+ret 43
+end
+ret 0
+end
+
+fn za_save_admit_blob bh view uchar 32 to bool
+pb = zg_p1_join zg_t_blobs
+md = zp_mkdir_p2
+p1b = zg_p1_join zg_t_blobs_s
+p2b = zg_p2_app_hex32 bh
+if zg_check_blob_disk bh
+ret true
+end
+an2 = zg_load_arg 5
+if lt an2 0
+ret false
+end
+p1b2 = zg_p1_join zg_t_blobs_s
+p2b2 = zg_p2_app_hex32 bh
+ret zg_write_p2_buf ulong an2 420
+end
+
+fn za_finish_admit_atom cls ulong lbl view uchar * ln ulong mdl ulong to int
+aid = new uchar 32 0
+bh = new uchar 32 0
+for i ulong 32
+put bh i get zg_omza add 48 i
+end
+if not za_save_admit_blob bh
+zg_err zg_e_io
+ret 66
+end
+za_sign_omza
+za_sha_omza aid
+if not za_save_omza_id aid
+zg_err zg_e_io
+ret 66
+end
+prc = za_project_mem 1
+if ne prc 0
+ret int prc
+end
+za_emit_omza_ok cls aid lbl ln mdl
+ret 0
+end
+
+fn za_cmd_admit_atom to int
+pk = new uchar 32 0
+can = new uchar 32 0
+lbl = new uchar 128 0
+if ne zp_argc 13
+zg_err zg_e_usage
+ret 60
+end
+pl = zg_arg_p1 2
+rc = zg_replay 0
+if ne rc 0
+ret int rc
+end
+cls = za_parse_class 3
+if eq cls 0
+zg_err zg_e_usage
+ret 60
+end
+ln = zp_argread 4 lbl 128
+if or le ln 0 not za_label_safe lbl ulong ln
+zg_err zg_e_path
+ret 60
+end
+if not zg_parse_hex32_arg 11 can
+zg_err zg_e_usage
+ret 60
+end
+if not zg_load_key32 12 0
+zg_err zg_e_badkey
+ret 61
+end
+zg_derive_pub
+for i ulong 32
+put pk i get zg_pub i
+end
+if zg_is_quarantined pk
+zg_err zg_e_quar
+ret 32
+end
+if eq get zg_pol_set 0 1
+if and eq and get zg_pol_flags 0 1 0 not zg_is_authorized pk
+zg_err zg_e_perm
+ret 33
+end
+end
+za_prep_omza cls lbl ulong ln can
+mdl = zg_parse_u64 9
+grc = za_check_admit_gates cls mdl can
+if ne grc 0
+ret grc
+end
+ret za_finish_admit_atom cls lbl ulong ln mdl
+end
+
+fn za_cmd_project to int
+lr = new uchar 32 0
+if or lt zp_argc 3 gt zp_argc 4
+zg_err zg_e_usage
+ret 60
+end
+pl = zg_arg_p1 2
+rc = za_project_mem 1
+if ne rc 0
+ret int rc
+end
+fz = ulong 0
+if and eq get zg_pol_set 0 1 ne and get zg_pol_flags 0 8 0
+fz = 1
+end
+if and eq zp_argc 4 eq fz 0
+if not za_materialize 3 get zg_wcnt 0
+zg_err zg_e_io
+ret 66
+end
+end
+for i ulong 32
+put lr i get zg_lat_root i
+end
+put zg_on 0 0
+zg_ot zg_m_proj_ok
+zg_odec get zg_lat_stat 0
+zg_ot zg_m_proj_wn
+zg_odec get zg_lat_stat 1
+zg_ot zg_m_proj_cd
+zg_odec get zg_lat_stat 2
+zg_ot zg_m_proj_gn
+zg_odec get zg_lat_stat 3
+zg_ot zg_m_proj_st
+zg_odec get zg_lat_stat 4
+zg_ot zg_m_proj_rf
+zg_odec get zg_lat_stat 5
+zg_ot zg_m_proj_fl
+zg_odec get zg_lat_stat 6
+zg_ot zg_m_proj_fz
+zg_odec fz
+zg_ot zg_m_proj_rt
+zg_ohex32 lr
+zg_ob 10
+zg_oflush 1
+ret 0
+end
+
+fn za_copy_from_store_to_out src_idx ulong out_idx ulong bh view uchar 32 aid view uchar 32 cls ulong to bool
+if ne cls ZA_CLS_REFUSAL
+n1 = zp_argread_p1 src_idx 4095
+if or le n1 0 ge n1 4095
+ret false
+end
+put zg_p1l 0 ulong n1
+pb1 = zg_p1_join zg_t_blobs_s
+pb2 = zg_p2_app_hex32 bh
+bn = zg_load_p2
+if lt bn 0
+ret false
+end
+n2 = zp_argread_p1 out_idx 4095
+if or le n2 0 ge n2 4095
+ret false
+end
+put zg_p1l 0 ulong n2
+pbm = zg_p1_join zg_t_blobs
+md1 = zp_mkdir_p2
+pbs = zg_p1_join zg_t_blobs_s
+pbs2 = zg_p2_app_hex32 bh
+if not zg_write_p2_buf ulong bn 420
+ret false
+end
+end
+n3 = zp_argread_p1 out_idx 4095
+put zg_p1l 0 ulong n3
+ret za_save_omza_id aid
+end
+
+fn za_import_atom_one src_idx ulong out_idx ulong doff ulong to ulong
+aid = new uchar 32 0
+bh = new uchar 32 0
+na2 = zp_argread_p1 src_idx 4095
+put zg_p1l 0 ulong na2
+if not za_load_omza_hex doff
+ret 26
+end
+za_sha_omza aid
+vrc = za_verify_mem 1
+if ne vrc 0
+ret vrc
+end
+cls = ulong za_u32 12
+for k ulong 32
+put bh k get zg_omza add 48 k
+end
+if not za_copy_from_store_to_out src_idx out_idx bh aid cls
+ret 66
+end
+ret 0
+end
+
+fn za_import_store_atoms src_idx ulong out_idx ulong to ulong
+na = zp_argread_p1 src_idx 4095
+if or le na 0 ge na 4095
+ret 61
+end
+put zg_p1l 0 ulong na
+rc = zg_replay 0
+if ne rc 0
+ret rc
+end
+pl = zg_p1_join zg_t_lat
+if not zp_scan_omza_p2
+ret 62
+end
+n_atoms = get zg_dnc 0
+for i ulong n_atoms bound 9223372036854775807
+doff = get zg_do i
+irc = za_import_atom_one src_idx out_idx doff
+if ne irc 0
+ret irc
+end
+end
+ret 0
+end
+
+fn za_union_copy_blobs win_idx ulong wsz ulong to ulong
+bh = new uchar 32 0
+pos = ulong 0
+while lt pos wsz bound 9223372036854775807
+kind = zg_u32_at_seg add pos 12
+plen = zg_u64_at_seg add pos 184
+if eq kind 4
+for k ulong 32
+put bh k get zg_seg add add pos 48 k
+end
+nw2 = zg_arg_p1 win_idx
+p1b = zg_p1_join zg_t_blobs_s
+p2b = zg_p2_app_hex32 bh
+bn = zg_load_p2
+if lt bn 0
+ret 25
+end
+no2 = zg_arg_p1 4
+po1 = zg_p1_join zg_t_blobs_s
+po2 = zg_p2_app_hex32 bh
+if not zg_write_p2_buf ulong bn 420
+ret 66
+end
+end
+pos = add add pos 256 plen
+end
+ret 0
+end
+
+fn za_union_pick_seg to ulong
+ha = new uchar 32 0
+ca = new uchar 32 0
+hb = new uchar 32 0
+cb = new uchar 32 0
+na = zg_arg_p1 2
+rca = zg_replay 0
+if ne rca 0
+ret 999
+end
+la = get zg_segn 0
+for i ulong 32
+put ha i get zg_hotpk i
+put ca i get zg_coldpk i
+end
+nb = zg_arg_p1 3
+rcb = zg_replay 0
+if ne rcb 0
+ret 999
+end
+lb = get zg_segn 0
+for i ulong 32
+put hb i get zg_hotpk i
+put cb i get zg_coldpk i
+end
+if or not zg_eq32 ha hb not zg_eq32 ca cb
+zg_err zg_e_root_mis
+ret 998
+end
+if gt lb la
+ret 3
+end
+ret 2
+end
+
+fn za_union_prepare_out win_idx ulong wsz ulong to int
+no = zg_arg_p1 4
+mdo = zp_mkdir_p1
+mdob = zg_p1_join zg_t_blobs
+mdb = zp_mkdir_p2
+mdol = zg_p1_join zg_t_lat
+mdl = zp_mkdir_p2
+cb_rc = za_union_copy_blobs win_idx wsz
+if ne cb_rc 0
+ret int cb_rc
+end
+no3 = zg_arg_p1 4
+if not zg_persist_seg wsz
+ret 66
+end
+ret 0
+end
+
+fn za_union_emit to int
+lr = new uchar 32 0
+no4 = zg_arg_p1 4
+pr = za_project_mem 1
+if ne pr 0
+ret int pr
+end
+for r ulong 32
+put lr r get zg_lat_root r
+end
+put zg_on 0 0
+zg_ot zg_m_un_ok
+zg_odec get zg_lat_stat 0
+zg_ot zg_m_proj_wn
+zg_odec get zg_lat_stat 1
+zg_ot zg_m_proj_rt
+zg_ohex32 lr
+zg_ob 10
+zg_oflush 1
+ret 0
+end
+
+fn za_cmd_lattice_union to int
+if ne zp_argc 5
+zg_err zg_e_usage
+ret 60
+end
+win_idx = za_union_pick_seg
+if eq win_idx 999
+ret 21
+end
+if eq win_idx 998
+ret 52
+end
+nw = zg_arg_p1 win_idx
+rcw = zg_replay 1
+if ne rcw 0
+ret int rcw
+end
+wsz = get zg_segn 0
+prc = za_union_prepare_out win_idx wsz
+if ne prc 0
+ret prc
+end
+ia = za_import_store_atoms 2 4
+if ne ia 0
+ret int ia
+end
+ib = za_import_store_atoms 3 4
+if ne ib 0
+ret int ib
+end
+ret za_union_emit
+end
+
+fn za_cmd_rsi_stats to int
+if ne zp_argc 3
+zg_err zg_e_usage
+ret 60
+end
+pl = zg_arg_p1 2
+rc = za_project_mem 0
+if ne rc 0
+ret int rc
+end
+tot_a = get zg_lat_stat 0
+ref_a = get zg_lat_stat 5
+prv_a = sub tot_a ref_a
+sp = get zg_stat 1
+sr = get zg_stat 2
+put zg_on 0 0
+zg_ot zg_m_rs_ok
+zg_odec add add tot_a sp sr
+zg_ot zg_m_rs_pv
+zg_odec prv_a
+zg_ot zg_m_proj_rf
+zg_odec ref_a
+zg_ot zg_m_rs_sr
+zg_odec sp
+zg_ot zg_m_rs_sf
+zg_odec sr
+zg_ot zg_m_proj_cd
+zg_odec get zg_lat_stat 2
+zg_ot zg_m_proj_gn
+zg_odec get zg_lat_stat 3
+zg_ot zg_m_proj_st
+zg_odec get zg_lat_stat 4
+zg_ob 10
+zg_oflush 1
+ret 0
+end
+
+fn za_cmd_rsi_export to int
+aid = new uchar 32 0
+bh = new uchar 32 0
+if ne zp_argc 4
+zg_err zg_e_usage
+ret 60
+end
+pl = zg_arg_p1 2
+rc = za_project_mem 0
+if ne rc 0
+ret int rc
+end
+put zg_on 0 0
+n_atoms = get zg_dnc 0
+rows = ulong 0
+for i ulong n_atoms bound 9223372036854775807
+doff = get zg_do i
+if not za_load_omza_hex doff
+ret 26
+end
+za_sha_omza aid
+cls = ulong za_u32 12
+for k ulong 32
+put bh k get zg_omza add 48 k
+end
+if eq cls ZA_CLS_REFUSAL
+zg_ot zg_t_cls_refusal
+else
+zg_ot zg_t_cls_code
+end
+zg_ob 9
+if eq cls ZA_CLS_CODE
+zg_ot zg_t_cls_code
+end
+if eq cls ZA_CLS_GENE
+zg_ot zg_t_cls_gene
+end
+if eq cls ZA_CLS_STRAND
+zg_ot zg_t_cls_strand
+end
+if eq cls ZA_CLS_REFUSAL
+zg_ot zg_t_cls_refusal
+end
+zg_ob 9
+zg_ohex32 aid
+zg_ob 9
+zg_ohex32 bh
+zg_ob 9
+zg_odec za_u64 160
+zg_ob 9
+zg_odec za_u64 144
+zg_ob 9
+ll = za_label_len
+for j ulong ll bound 80
+zg_ob get zg_omza add 752 j
+end
+zg_ob 10
+rows = add rows 1
+end
+po = zg_arg_p2 3
+if not zg_write_p2_obuf 420
+zg_err zg_e_io
+ret 66
+end
+put zg_on 0 0
+zg_ot zg_m_re_ok
+zg_odec rows
+zg_ob 10
+zg_oflush 1
+ret 0
+end
+
+fn za_cmd_has_gene to int
+want = new uchar 32 0
+bh = new uchar 32 0
+lr = new uchar 32 0
+if ne zp_argc 4
+zg_err zg_e_usage
+ret 60
+end
+pl = zg_arg_p1 2
+if not zg_parse_hex32_arg 3 want
+zg_err zg_e_usage
+ret 60
+end
+rc = za_project_mem 1
+if ne rc 0
+ret int rc
+end
+if and eq get zg_pol_set 0 1 ne and get zg_pol_flags 0 8 0
+zg_err zg_e_gene_no
+ret 64
+end
+wcnt = get zg_wcnt 0
+found = false
+for w ulong wcnt bound 9223372036854775807
+if eq get zg_lcls w ZA_CLS_GENE
+off = mul w 32
+for k ulong 32
+put bh k get zg_lbh add off k
+end
+if zg_eq32 bh want
+found = true
+break
+end
+end
+end
+if not found
+zg_err zg_e_gene_no
+ret 64
+end
+for r ulong 32
+put lr r get zg_lat_root r
+end
+put zg_on 0 0
+zg_ot zg_m_gn_ok
+zg_ohex32 lr
+zg_ob 10
+zg_oflush 1
+ret 0
+end

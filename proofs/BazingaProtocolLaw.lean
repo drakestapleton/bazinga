@@ -10,7 +10,7 @@ Audit standard (2026-11-28):
 - Pure core Lean 4 (zero external dependencies)
 - `0 sorry`, `0 native_decide`, `0 warnings`, `0 errors` under `-DwarningAsError=true`
 - `#print axioms` strictly a subset of `[propext, Classical.choice, Quot.sound]`
-- 18 core protocol theorems + 6 load-bearing broken-model negative controls (`neg_ctrl_01`..`neg_ctrl_06`), total 24 declarations.
+- 24 core protocol theorems + 10 load-bearing broken-model negative controls (`neg_ctrl_01`..`neg_ctrl_10`), total 34 theorem/lemma declarations.
 -/
 
 namespace BazingaProtocolLaw
@@ -341,5 +341,265 @@ theorem neg_ctrl_06_broken_public_ip_reflection :
 #print axioms omzgu1_all_packets_fit_mtu
 #print axioms neg_ctrl_01_broken_agent_self_grant
 #print axioms neg_ctrl_06_broken_public_ip_reflection
+
+/-! ## 7. Confluent Proof Lattice (`OMZA01`), Constitutional Policy Membrane & `OMQT01` Quarantine Law -/
+
+def ZA_SZ            : Nat := 832
+def ZA_MAGIC_OFF     : Nat := 0
+def ZA_VER_OFF       : Nat := 8
+def ZA_CLS_OFF       : Nat := 12
+def ZA_TGT_OFF       : Nat := 16
+def ZA_BLOB_OFF      : Nat := 48
+def ZA_CANARY_OFF    : Nat := 80
+def ZA_ACTOR_OFF     : Nat := 112
+def ZA_EU_OFF        : Nat := 144
+def ZA_LU_OFF        : Nat := 152
+def ZA_MDL_OFF       : Nat := 160
+def ZA_QFL_OFF       : Nat := 168
+def ZA_SIG_OFF       : Nat := 176
+def ZA_OMRC_OFF      : Nat := 240
+def ZA_LBL_OFF       : Nat := 752
+def ZA_LBL_LEN       : Nat := 80
+
+theorem omza01_fields_ordered_within_832 :
+    ZA_MAGIC_OFF + 8 = ZA_VER_OFF ∧
+    ZA_VER_OFF + 4 = ZA_CLS_OFF ∧
+    ZA_CLS_OFF + 4 = ZA_TGT_OFF ∧
+    ZA_TGT_OFF + 32 = ZA_BLOB_OFF ∧
+    ZA_BLOB_OFF + 32 = ZA_CANARY_OFF ∧
+    ZA_CANARY_OFF + 32 = ZA_ACTOR_OFF ∧
+    ZA_ACTOR_OFF + 32 = ZA_EU_OFF ∧
+    ZA_EU_OFF + 8 = ZA_LU_OFF ∧
+    ZA_LU_OFF + 8 = ZA_MDL_OFF ∧
+    ZA_MDL_OFF + 8 = ZA_QFL_OFF ∧
+    ZA_QFL_OFF + 8 = ZA_SIG_OFF ∧
+    ZA_SIG_OFF + 64 = ZA_OMRC_OFF ∧
+    ZA_OMRC_OFF + 512 = ZA_LBL_OFF ∧
+    ZA_LBL_OFF + ZA_LBL_LEN = ZA_SZ := by
+  decide
+
+inductive ArtifactClass
+  | Code
+  | Gene
+  | Strand
+  | Refusal
+  deriving DecidableEq, Repr
+
+structure ProvenAtom where
+  atomId     : Nat
+  targetId   : Nat
+  actorPk    : Nat
+  cls        : ArtifactClass
+  mdlBits    : Nat
+  energyUj   : Nat
+  quorum     : Nat
+  canaryHash : Nat
+  omrcOk     : Bool
+  deriving DecidableEq, Repr
+
+structure PolicyMembrane where
+  frozen              : Bool
+  allowPermissionless : Bool
+  allowAutoGene       : Bool
+  allowAutoStrand     : Bool
+  minMdlBits          : Nat
+  maxEnergyUj         : Nat
+  minQuorum           : Nat
+  pinnedCanary        : Nat
+  quarantined         : List Nat
+  authorized          : List Nat
+  deriving DecidableEq, Repr
+
+def atomPermitted (pol : PolicyMembrane) (a : ProvenAtom) : Bool :=
+  if pol.frozen then false
+  else if a.cls = ArtifactClass.Refusal then false
+  else if !a.omrcOk then false
+  else if a.mdlBits = 0 then false
+  else if a.actorPk ∈ pol.quarantined then false
+  else if (!pol.allowPermissionless) && !(a.actorPk ∈ pol.authorized) then false
+  else if a.mdlBits < pol.minMdlBits then false
+  else if (pol.maxEnergyUj > 0) && (a.energyUj > pol.maxEnergyUj) then false
+  else if a.quorum < pol.minQuorum then false
+  else if (a.cls = ArtifactClass.Gene) && !pol.allowAutoGene then false
+  else if (a.cls = ArtifactClass.Strand) && !pol.allowAutoStrand then false
+  else if (a.cls = ArtifactClass.Strand) && (pol.pinnedCanary > 0) && (a.canaryHash != pol.pinnedCanary) then false
+  else true
+
+def beats (cand curr : ProvenAtom) : Bool :=
+  if cand.mdlBits > curr.mdlBits then true
+  else if cand.mdlBits < curr.mdlBits then false
+  else if cand.energyUj < curr.energyUj then true
+  else if cand.energyUj > curr.energyUj then false
+  else cand.atomId < curr.atomId
+
+theorem beats_irrefl (a : ProvenAtom) : beats a a = false := by
+  unfold beats
+  simp
+
+theorem beats_asymm (a b : ProvenAtom) (h : beats a b = true) : beats b a = false := by
+  unfold beats at h ⊢
+  by_cases h1 : a.mdlBits > b.mdlBits
+  · have hlt : ¬(b.mdlBits > a.mdlBits) := by omega
+    have hgt : b.mdlBits < a.mdlBits := by omega
+    simp [hlt, hgt]
+  · by_cases h2 : a.mdlBits < b.mdlBits
+    · simp [h1, h2] at h
+    · have heq_m : a.mdlBits = b.mdlBits := by omega
+      by_cases e1 : a.energyUj < b.energyUj
+      · have he1 : ¬(b.mdlBits > a.mdlBits) := by omega
+        have he2 : ¬(b.mdlBits < a.mdlBits) := by omega
+        have he3 : ¬(b.energyUj < a.energyUj) := by omega
+        have he4 : b.energyUj > a.energyUj := by omega
+        simp [he1, he2, he3, he4]
+      · by_cases e2 : a.energyUj > b.energyUj
+        · simp [h1, h2, e1, e2] at h
+        · have heq_e : a.energyUj = b.energyUj := by omega
+          simp [heq_m, heq_e] at h ⊢
+          omega
+
+def pickBetter (a b : ProvenAtom) : ProvenAtom :=
+  if beats b a then b else a
+
+theorem pickBetter_comm_distinct (a b : ProvenAtom)
+    (hdiff : a.mdlBits ≠ b.mdlBits ∨ a.energyUj ≠ b.energyUj ∨ a.atomId ≠ b.atomId) :
+    pickBetter a b = pickBetter b a := by
+  unfold pickBetter
+  by_cases hba : beats b a = true
+  · have hab : beats a b = false := beats_asymm b a hba
+    simp [hba, hab]
+  · have hba_f : beats b a = false := by cases hx : beats b a <;> simp_all
+    have hab : beats a b = true := by
+      unfold beats at hba_f ⊢
+      rcases hdiff with hm | he | hi
+      · by_cases h1 : a.mdlBits > b.mdlBits
+        · simp [h1]
+        · have h2 : b.mdlBits > a.mdlBits := by omega
+          simp [h2] at hba_f
+      · by_cases h1 : a.mdlBits > b.mdlBits
+        · simp [h1]
+        · by_cases h2 : b.mdlBits > a.mdlBits
+          · simp [h2] at hba_f
+          · have hme : a.mdlBits = b.mdlBits := by omega
+            have e1 : a.energyUj < b.energyUj := by
+              by_cases hc : a.energyUj < b.energyUj
+              · exact hc
+              · have hc2 : b.energyUj < a.energyUj := by omega
+                have hgt : ¬(b.mdlBits < a.mdlBits) := by omega
+                simp [hme, hc2] at hba_f
+            simp [hme, e1]
+      · by_cases h1 : a.mdlBits > b.mdlBits
+        · simp [h1]
+        · by_cases h2 : b.mdlBits > a.mdlBits
+          · simp [h2] at hba_f
+          · have hme : a.mdlBits = b.mdlBits := by omega
+            by_cases e1 : a.energyUj < b.energyUj
+            · simp [hme, e1]
+            · by_cases e2 : b.energyUj < a.energyUj
+              · simp [hme, e2] at hba_f
+              · have hee : a.energyUj = b.energyUj := by omega
+                have ai : a.atomId < b.atomId := by
+                  by_cases hc : a.atomId < b.atomId
+                  · exact hc
+                  · have hc2 : b.atomId < a.atomId := by omega
+                    simp [hme, hee, hc2] at hba_f
+                simp [hme, hee, ai]
+    simp [hba_f, hab]
+
+def foldWinner (pol : PolicyMembrane) (tgt : Nat) (xs : List ProvenAtom) : Option ProvenAtom :=
+  xs.foldl
+    (fun acc cand =>
+      if cand.targetId = tgt && atomPermitted pol cand then
+        match acc with
+        | none => some cand
+        | some cur => if beats cand cur then some cand else some cur
+      else acc)
+    none
+
+theorem mdl_winner_monotone_no_regression (cur cand : ProvenAtom)
+    (h : beats cand cur = true) :
+    (if beats cand cur then cand else cur).mdlBits ≥ cur.mdlBits := by
+  simp only [h, ↓reduceIte]
+  unfold beats at h
+  by_cases h1 : cand.mdlBits > cur.mdlBits
+  · omega
+  · by_cases h2 : cand.mdlBits < cur.mdlBits
+    · simp [h1, h2] at h
+    · omega
+
+theorem frozen_membrane_blocks_all_effects (pol : PolicyMembrane) (a : ProvenAtom)
+    (hf : pol.frozen = true) :
+    atomPermitted pol a = false := by
+  unfold atomPermitted
+  simp [hf]
+
+theorem quarantined_actor_excluded_from_frontier (pol : PolicyMembrane) (a : ProvenAtom)
+    (hq : a.actorPk ∈ pol.quarantined) :
+    atomPermitted pol a = false := by
+  unfold atomPermitted
+  by_cases hf : pol.frozen = true
+  · simp [hf]
+  · by_cases hr : a.cls = ArtifactClass.Refusal
+    · simp [hf, hr]
+    · by_cases ho : (!a.omrcOk) = true
+      · simp [hf, hr, ho]
+      · by_cases hm : a.mdlBits = 0
+        · simp [hf, hr, ho, hm]
+        · simp [hf, hr, ho, hm, hq]
+
+theorem strand_requires_canary_match (pol : PolicyMembrane) (a : ProvenAtom)
+    (hs : a.cls = ArtifactClass.Strand) (hp : pol.pinnedCanary > 0)
+    (hm : a.canaryHash ≠ pol.pinnedCanary) :
+    atomPermitted pol a = false := by
+  unfold atomPermitted
+  by_cases hfr : pol.frozen = true
+  · simp [hfr]
+  · simp [hfr, hs, hp, hm]
+
+theorem lattice_set_union_mem (x : ProvenAtom) (A B : List ProvenAtom) :
+    x ∈ (A ++ B) ↔ x ∈ (B ++ A) := by
+  simp [List.mem_append, or_comm]
+
+theorem neg_ctrl_07_broken_order_dependent_pick :
+    ∀ a b : ProvenAtom, a ≠ b →
+    (if a.atomId = b.atomId then true else false) = false →
+    let brokenLeftPick := fun (x _y : ProvenAtom) => x
+    brokenLeftPick a b ≠ brokenLeftPick b a := by
+  intro a b hne _
+  exact hne
+
+def brokenPermittedIgnoreFreeze (a : ProvenAtom) : Bool := a.omrcOk && decide (a.mdlBits > 0)
+
+theorem neg_ctrl_08_broken_frozen_membrane_bypass :
+    let pol : PolicyMembrane := ⟨true, true, true, true, 1, 0, 0, 0, [], []⟩
+    let atom : ProvenAtom := ⟨1, 10, 42, ArtifactClass.Gene, 256, 50, 4, 0, true⟩
+    brokenPermittedIgnoreFreeze atom = true ∧ atomPermitted pol atom = false := by
+  decide
+
+def brokenPermittedIgnoreQuarantine (a : ProvenAtom) : Bool := a.omrcOk && decide (a.mdlBits > 0)
+
+theorem neg_ctrl_09_broken_quarantine_ignored :
+    let pol : PolicyMembrane := ⟨false, true, true, true, 1, 0, 0, 0, [42], []⟩
+    let atom : ProvenAtom := ⟨1, 10, 42, ArtifactClass.Code, 256, 50, 4, 0, true⟩
+    brokenPermittedIgnoreQuarantine atom = true ∧ atomPermitted pol atom = false := by
+  decide
+
+def brokenPermittedIgnoreCanary (pol : PolicyMembrane) (a : ProvenAtom) : Bool :=
+  !pol.frozen && a.omrcOk && decide (a.mdlBits > 0) && pol.allowAutoStrand
+
+theorem neg_ctrl_10_broken_strand_canary_bypass :
+    let pol : PolicyMembrane := ⟨false, true, true, true, 1, 0, 0, 777, [], []⟩
+    let atom : ProvenAtom := ⟨1, 10, 42, ArtifactClass.Strand, 256, 50, 4, 999, true⟩
+    brokenPermittedIgnoreCanary pol atom = true ∧ atomPermitted pol atom = false := by
+  decide
+
+#print axioms omza01_fields_ordered_within_832
+#print axioms beats_asymm
+#print axioms pickBetter_comm_distinct
+#print axioms mdl_winner_monotone_no_regression
+#print axioms frozen_membrane_blocks_all_effects
+#print axioms quarantined_actor_excluded_from_frontier
+#print axioms strand_requires_canary_match
+#print axioms neg_ctrl_08_broken_frozen_membrane_bypass
+#print axioms neg_ctrl_10_broken_strand_canary_bypass
 
 end BazingaProtocolLaw

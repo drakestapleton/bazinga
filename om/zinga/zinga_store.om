@@ -24,6 +24,152 @@ text zg_m_pr " promotes="
 text zg_m_rf " refusals="
 text zg_m_ag " active_grants="
 text zg_m_fr " frontier="
+text zg_m_pol_ok "ZINGA_POLICY_OK seq="
+text zg_m_pol_fl " flags="
+text zg_m_pol_md " min_mdl="
+text zg_m_qt_ok "ZINGA_QUARANTINE_OK seq="
+text zg_m_qt_fg " flag="
+text zg_e_quar "REFUSED: actor key is quarantined by OMQT01"
+text zg_e_badomqt "REFUSED: OMQT01 quarantine capsule malformed"
+text zg_t_none "none"
+text zg_t_zero "zero"
+
+fn zg_hex_nibble c uchar to long
+if and ge c 48 le c 57
+ret long sub c 48
+end
+if and ge c 97 le c 102
+ret long add sub c 97 10
+end
+if and ge c 65 le c 70
+ret long add sub c 65 10
+end
+ret -1
+end
+
+fn zg_parse_hex32_str s view uchar * off ulong n ulong dst edit uchar 32 to bool
+if ne n 64
+ret false
+end
+for i ulong 32
+hi = zg_hex_nibble get s add off mul i 2
+lo = zg_hex_nibble get s add off add mul i 2 1
+if or lt hi 0 lt lo 0
+ret false
+end
+put dst i uchar or shl ulong hi 4 ulong lo
+end
+ret true
+end
+
+fn zg_parse_hex32_arg idx ulong dst edit uchar 32 to bool
+buf = new uchar 128 0
+zbuf = new uchar 32 0
+n = zp_argread idx buf 128
+if and eq n long len zg_t_zero gt n 0
+match_z = true
+for k ulong len zg_t_zero bound 8
+if ne get buf k get zg_t_zero k
+match_z = false
+end
+end
+if match_z
+for i ulong 32
+put dst i 0
+end
+ret true
+end
+end
+if ne n 64
+ret false
+end
+for i ulong 32
+hi = zg_hex_nibble get buf mul i 2
+lo = zg_hex_nibble get buf add mul i 2 1
+if or lt hi 0 lt lo 0
+ret false
+end
+put zbuf i uchar or shl ulong hi 4 ulong lo
+end
+for j ulong 32
+put dst j get zbuf j
+end
+ret true
+end
+
+fn zg_is_zero32 a view uchar 32 to bool
+for i ulong 32
+if ne get a i 0
+ret false
+end
+end
+ret true
+end
+
+fn zg_quar_find pk view uchar 32 to long
+cnt = get zg_qcnt 0
+for i ulong cnt bound 9223372036854775807
+ok = true
+base = mul i 32
+for j ulong 32
+if ne get zg_qpk add base j get pk j
+ok = false
+break
+end
+end
+if ok
+ret long i
+end
+end
+ret -1
+end
+
+fn zg_quar_set pk view uchar 32 act uchar to void
+idx = zg_quar_find pk
+if ge idx 0
+put zg_qact ulong idx act
+ret
+end
+cnt = get zg_qcnt 0
+need_pk = mul add cnt 1 32
+if not zp_ensure_qpk need_pk
+exit 63
+end
+if not zp_ensure_qact add cnt 1
+exit 63
+end
+base = mul cnt 32
+for j ulong 32
+put zg_qpk add base j get pk j
+end
+put zg_qact cnt act
+put zg_qcnt 0 add cnt 1
+end
+
+fn zg_is_quarantined pk view uchar 32 to bool
+idx = zg_quar_find pk
+if lt idx 0
+ret false
+end
+ret eq get zg_qact ulong idx 1
+end
+
+fn zg_u32_at_seg off ulong to uint
+b0 = uint get zg_seg off
+b1 = shl uint get zg_seg add off 1 8
+b2 = shl uint get zg_seg add off 2 16
+b3 = shl uint get zg_seg add off 3 24
+ret or or b0 b1 or b2 b3
+end
+
+fn zg_u64_at_seg off ulong to ulong
+r = ulong 0
+for i ulong 8
+b = shl ulong get zg_seg add off i mul i 8
+r = or r b
+end
+ret r
+end
 
 fn zg_load_key32 idx ulong dst_kind ulong to bool
 n = zg_load_arg idx
@@ -293,7 +439,7 @@ end
 ret 0
 end
 if or eq kind 4 eq kind 5
-if not zg_is_authorized ak
+if or not zg_is_authorized ak zg_is_quarantined ak
 zg_err zg_e_unauth
 ret 31
 end
@@ -308,6 +454,42 @@ end
 else
 put zg_stat 2 add get zg_stat 2 1
 end
+ret 0
+end
+if eq kind 6
+if not zg_is_root ak
+zg_err zg_e_needrt
+ret 31
+end
+put zg_pol_set 0 1
+put zg_pol_flags 0 zg_get64 176
+put zg_pol_max_eu 0 zg_get64 152
+put zg_pol_min_q 0 zg_get64 160
+put zg_pol_min_mdl 0 zg_get64 168
+for pi ulong 32
+put zg_pol_canary pi get zg_hdr add 48 pi
+put zg_pol_vpk pi get zg_hdr add 80 pi
+end
+ret 0
+end
+if eq kind 8
+qfl = zg_get64 176
+if eq qfl 0
+if not zg_is_root ak
+zg_err zg_e_needrt
+ret 31
+end
+else
+if or not zg_is_authorized ak zg_is_quarantined ak
+zg_err zg_e_unauth
+ret 31
+end
+end
+qact = uchar 1
+if eq qfl 0
+qact = 0
+end
+zg_quar_set tpk qact
 ret 0
 end
 zg_err zg_e_badseg
@@ -331,6 +513,16 @@ zg_err zg_e_badseg
 ret 21
 end
 put zg_gcnt 0 0
+put zg_qcnt 0 0
+put zg_pol_set 0 0
+put zg_pol_flags 0 0
+put zg_pol_min_mdl 0 1
+put zg_pol_max_eu 0 0
+put zg_pol_min_q 0 0
+for pz ulong 32
+put zg_pol_canary pz 0
+put zg_pol_vpk pz 0
+end
 for s ulong 4
 put zg_stat s 0
 end
@@ -369,6 +561,184 @@ seq = add seq 1
 end
 put zg_stat 0 seq
 put zg_stat 3 zg_count_active_grants
+ret 0
+end
+
+fn zg_cmd_policy to int
+pk = new uchar 32 0
+ch = new uchar 32 0
+vh = new uchar 32 0
+if ne zp_argc 10
+zg_err zg_e_usage
+ret 60
+end
+pl = zg_arg_p1 2
+rc = zg_replay 0
+if ne rc 0
+ret int rc
+end
+fl = zg_parse_u64 3
+mmdl = zg_parse_u64 4
+meu = zg_parse_u64 5
+mq = zg_parse_u64 6
+if or not zg_parse_hex32_arg 7 ch not zg_parse_hex32_arg 8 vh
+zg_err zg_e_usage
+ret 60
+end
+if not zg_load_key32 9 0
+zg_err zg_e_badkey
+ret 61
+end
+zg_derive_pub
+for i ulong 32
+put pk i get zg_pub i
+end
+if not zg_is_root pk
+zg_err zg_e_needrt
+ret 31
+end
+for i ulong 32
+put zg_ahash i get ch i
+put zg_phash i get vh i
+end
+seq = get zg_stat 0
+zg_hdr_base 6 seq fl
+zg_hdr_metrics meu mq mmdl 0
+zg_sign_hdr
+pls = zg_p1_join zg_t_seg
+if not zg_append_seg_p2 0 0
+zg_err zg_e_io
+ret 66
+end
+zg_write_frontier
+put zg_on 0 0
+zg_ot zg_m_pol_ok
+zg_odec seq
+zg_ot zg_m_pol_fl
+zg_odec fl
+zg_ot zg_m_pol_md
+zg_odec mmdl
+zg_ob 10
+zg_oflush 1
+ret 0
+end
+
+fn zg_quar_load_tpk tpk edit uchar 32 to long
+tb = new uchar 128 0
+qn = zp_argread 3 tb 128
+if eq qn 64
+if not zg_parse_hex32_str tb 0 64 tpk
+zg_err zg_e_badkey
+ret 61
+end
+ret 0
+end
+bn = zg_load_arg 3
+if ne bn 32
+zg_err zg_e_badkey
+ret 61
+end
+for i ulong 32
+put tpk i get zg_buf i
+end
+ret 0
+end
+
+fn zg_quar_load_omqt qh edit uchar 32 has_out edit ulong 1 pay_out edit ulong 1 to long
+tb = new uchar 128 0
+ob = zp_argread 4 tb 128
+if and eq ob long len zg_t_none eq get tb 0 110
+for z ulong 32
+put qh z 0
+end
+put has_out 0 0
+put pay_out 0 0
+ret 0
+end
+on = zg_load_arg 4
+if ne on 176
+zg_err zg_e_badomqt
+ret 61
+end
+for mi ulong 6
+if ne get zg_buf mi get zg_t_omqt_magic mi
+zg_err zg_e_badomqt
+ret 61
+end
+end
+zg_sha_buf 176
+for z ulong 32
+put qh z get sh_dig z
+end
+put has_out 0 1
+put pay_out 0 176
+ret 0
+end
+
+fn zg_cmd_quarantine to int
+ak = new uchar 32 0
+tpk = new uchar 32 0
+qh = new uchar 32 0
+has_p = new ulong 1 0
+pay_p = new ulong 1 0
+if ne zp_argc 7
+zg_err zg_e_usage
+ret 60
+end
+pl = zg_arg_p1 2
+rc = zg_replay 0
+if ne rc 0
+ret int rc
+end
+rc1 = zg_quar_load_tpk tpk
+if ne rc1 0
+ret int rc1
+end
+rc2 = zg_quar_load_omqt qh has_p pay_p
+if ne rc2 0
+ret int rc2
+end
+qfl = zg_parse_u64 5
+if not zg_load_key32 6 0
+zg_err zg_e_badkey
+ret 61
+end
+zg_derive_pub
+for i ulong 32
+put ak i get zg_pub i
+end
+if eq qfl 0
+if not zg_is_root ak
+zg_err zg_e_needrt
+ret 31
+end
+else
+if or not zg_is_authorized ak zg_is_quarantined ak
+zg_err zg_e_unauth
+ret 31
+end
+end
+for i ulong 32
+put zg_ahash i get tpk i
+put zg_phash i get qh i
+end
+seq = get zg_stat 0
+zg_hdr_base 8 seq qfl
+zg_hdr_metrics 0 0 0 get pay_p 0
+zg_sign_hdr
+pls = zg_p1_join zg_t_seg
+if not zg_append_seg_p2 get has_p 0 get pay_p 0
+zg_err zg_e_io
+ret 66
+end
+zg_write_frontier
+put zg_on 0 0
+zg_ot zg_m_qt_ok
+zg_odec seq
+zg_ot zg_m_qt_fg
+zg_odec qfl
+zg_ob 10
+zg_oflush 1
 ret 0
 end
 
