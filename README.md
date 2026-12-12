@@ -54,5 +54,6 @@ sha256sum -c docs/evidence/SHA256SUMS.txt
 
 - **Live Zenodo Preprint (Paper #587):** [`10.5281/zenodo.25127322`](https://zenodo.org/records/25127322) (Concept DOI `10.5281/zenodo.25127321`, `OMSC01 x0=0xc5586ba56a08d525`, 4-target bit-exact `672`-byte `.omp` capsule `SHA-256 81ff7a8a3b21d237155685f64f3d2ceb6c3656f8da9cea519b5d939d577b2409` across Spark `aarch64`, Pi 5 `aarch64`, Apple Silicon `a64macos`, and `qemu-x86_64` `x86linux`).
 - **Canonical Interplane Git:** [interplane.io/drakestapleton/bazinga.git/info/refs](https://interplane.io/drakestapleton/bazinga.git/info/refs) (`HTTP 200`; clone with `git -c http.version=HTTP/1.1 clone` against host `interplane.io` path `/drakestapleton/bazinga.git`).
-- **Forge HTML & GitHub Mirror Status:** Interplane dumb-HTTP bare Git mirror is live (`HTTP 200`); Interplane Forge HTML page provisioning (`ipl init`) and optional GitHub mirroring await MacBook owner-key execution (GitHub writes are blocked on Spark by `gh guard`).
+- **GitHub Mirror:** [drakestapleton/bazinga](https://github.com/drakestapleton/bazinga) (`HTTP 200`; local `x86_64` 83-case gate verified under `qemu-x86_64`).
+- **Forge HTML Status:** Interplane dumb-HTTP bare Git mirror is live (`HTTP 200`); Interplane Forge HTML page provisioning (`ipl init`) awaits MacBook owner-key execution.
 - **License:** [Apache-2.0 WITH LLVM-exception](LICENSE) and [NOTICE](NOTICE) (preserving the 9 reserved project marks; zero `TM` claims on descriptive terms).
