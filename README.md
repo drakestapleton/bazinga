@@ -10,7 +10,7 @@ Think of Bazinga like a shared cryptographic ledger instead of texting files bac
 - **Proof-gated admission with Dual-Root authority (`OMZG01`):** A daily `HOT_ROOT` key grants agent capabilities, an offline `COLD_GUARDIAN` key can issue immediate revocations, and every `admit` verifies an `OMRC01` proof capsule (Ed25519 signature, zero `sorry`, full mutant kill, zero hardware faults) plus positive MDL gain in process. Failed admissions record cryptographically chained `REFUSAL_TUPLE` entries instead of silently vanishing.
 - **Declaration-tree 3-way merger & derived manifests:** Merges top-level `.om` and `.lean` declarations cleanly when disjoint agents edit independent definitions, refuses overlapping semantic edits, removes the 64 KiB cap (tested past 100 KiB), and deterministically derives `lakefile.toml` from `proofs/*.lean`.
 - **Reliable `OMZGU1` UDP + `OMZGW1` TCP transport + Git export:** Chunked stop-and-wait UDP (`1024`-byte payloads fitting inside `1200`-byte MTUs) with RFC1918/loopback reply filtering, prefix-chain anti-divergence enforcement, and signed `export-git` snapshots with clean `git fsck`.
-- **Standalone formal safety proofs (`Lean 4.36.0`):** `26` machine-checked declarations (`20` core theorems + `6` broken-model negative controls, `0 sorry`, `0 native_decide`, standard core axioms only) in [proofs/BazingaProtocolLaw.lean](proofs/BazingaProtocolLaw.lean).
+- **Standalone formal safety proofs (`Lean 4.36.0`):** `26` machine-checked declarations (`20` core theorems + `6` broken-model negative controls refuted `neg_ctrl_01`..`neg_ctrl_06`, `0 sorry`, `0 native_decide`, `axioms: [propext, Classical.choice, Quot.sound]`) in [proofs/BazingaProtocolLaw.lean](proofs/BazingaProtocolLaw.lean).
 
 ## Verify It Yourself Today
 
@@ -41,7 +41,7 @@ sha256sum -c docs/evidence/SHA256SUMS.txt
 |---|---|---|---|
 | Spark `aarch64` local gate | 11 `.om` modules, `83` checks (with `omega-inspector` + Lean 4) | `pass=83 fail=0` | [docs/evidence/bazinga_gate_spark.txt](docs/evidence/bazinga_gate_spark.txt) |
 | Linux `x86_64` (`qemu-x86_64`) gate | Full suite cross-compiled via `target x86linux` | `pass=83 fail=0` | [docs/evidence/bazinga_gate_x86_qemu.txt](docs/evidence/bazinga_gate_x86_qemu.txt) |
-| Lean 4.36.0 formal proof | `20` theorems + `6` negative controls (`-DwarningAsError=true`) | `exit 0` (`26/26`, `0 sorry`) | [docs/evidence/bazinga_lean_spark.txt](docs/evidence/bazinga_lean_spark.txt) |
+| Lean 4.36.0 formal proof | `20` theorems + `6` broken-model negative controls refuted (`axioms: [propext, Classical.choice, Quot.sound]`, `0 sorry`, `0 native_decide`, `-DwarningAsError=true`) | `exit 0` (`26/26`, `0 sorry`) | [docs/evidence/bazinga_lean_spark.txt](docs/evidence/bazinga_lean_spark.txt) |
 | Live 3-node LAN mesh | Spark <-> Pi 5 `:8850/udp` <-> MacBook (`records=6`, tamper `0xfe`) | Bit-identical frontier (`0.096s - 0.139s`) | [docs/evidence/live_3node_lan_receipt.txt](docs/evidence/live_3node_lan_receipt.txt) |
 
 ## What Is NOT Built Yet
@@ -52,6 +52,6 @@ sha256sum -c docs/evidence/SHA256SUMS.txt
 
 ## Repositories & License
 
-- **Canonical Interplane Git:** `https://interplane.io/drakestapleton/bazinga.git` ([info/refs](https://interplane.io/drakestapleton/bazinga.git/info/refs))
-- **GitHub Mirror:** [drakestapleton/bazinga](https://github.com/drakestapleton/bazinga)
+- **Canonical Interplane Git:** [interplane.io/drakestapleton/bazinga.git/info/refs](https://interplane.io/drakestapleton/bazinga.git/info/refs) (`HTTP 200`; clone with `git -c http.version=HTTP/1.1 clone` against host `interplane.io` path `/drakestapleton/bazinga.git`).
+- **Forge HTML & GitHub Mirror Status:** Interplane dumb-HTTP bare Git mirror is live (`HTTP 200`); Interplane Forge HTML page provisioning (`ipl init`) and optional GitHub mirroring await MacBook owner-key execution (GitHub writes are blocked on Spark by `gh guard`).
 - **License:** [Apache-2.0 WITH LLVM-exception](LICENSE) and [NOTICE](NOTICE) (preserving the 9 reserved project marks; zero `TM` claims on descriptive terms).
