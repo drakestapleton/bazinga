@@ -1,0 +1,3 @@
+; Fixture Gamma.evp for deterministic evid.manifest derivation
+theorem Gamma.identity (forall R Prop (forall m R R))
+  by intro R intro m exact m

@@ -1,0 +1,4 @@
+; Native OMEV02 .evp T2 merge fixture with forbidden postulate
+postulate Evil.hole (forall P Prop P)
+theorem Alpha.id (forall P Prop (forall h P P))
+  by intro P intro h exact h

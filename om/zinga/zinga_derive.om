@@ -1,14 +1,30 @@
-note zinga_derive.om: Deterministic derived-manifest generator (derive-lakefile).
-note Scans <proofs_dir> for *.lean modules via zp_scan_lean_dir, sorts canonically in memory,
-note and writes deterministic lakefile.toml into zg_obuf so parallel agents never conflict.
+note zinga_derive.om: Deterministic OMEV02 .evp manifest generator (derive-evp-manifest),
+note retired derive-lakefile fail-closed stub (rc=64), and standalone verify-proofs execve hook.
+note Scans <proofs_dir> for regular *.evp modules via zp_scan_evp_dir (sorted canonically),
+note computes per-module SHA-256 and deterministic body_sha256 into zg_obuf.
 
-text zg_lf_h1 "name = \""
-text zg_lf_h2 "\"\nversion = \"0.1.0\"\ndefaultTargets = [\n"
-text zg_lf_t1 "  \""
-text zg_lf_t2 "\",\n"
-text zg_lf_t3 "]\n\n"
-text zg_lf_l1 "[[lean_lib]]\nname = \""
-text zg_lf_l2 "\"\nsrcDir = \"proofs\"\n\n"
+text zg_em_h1 "format = \"OMEV02-MANIFEST-V1\"\nrepo = \""
+text zg_em_h2 "\"\nevidentia_kernel_commit = \"61ed15d6327b\"\nevidentia_max_axioms = 0\nmodule_count = "
+text zg_em_h3 "\n\n"
+text zg_em_m1 "[[evp_module]]\nname = \""
+text zg_em_m2 "\"\nfile = \""
+text zg_em_m3 ".evp\"\nsha256 = \""
+text zg_em_m4 "\"\n\n"
+text zg_em_b1 "body_sha256 = \""
+text zg_em_b2 "\"\n"
+text zg_em_chk "--check"
+text zg_em_ok1 "ZINGA_EVP_MANIFEST_OK modules="
+text zg_em_ok2 " body_sha256="
+text zg_e_evp_chk "REFUSED: evid.manifest mismatch or tampered"
+text zg_e_lf_ret "REFUSED (ERR_LAKEFILE_RETIRED): derive-lakefile is retired; use derive-evp-manifest <repo_name> <proofs_dir>"
+
+text zg_vp_f_ver "--verify-v2"
+text zg_vp_f_noax "--no-axioms"
+text zg_vp_f_root "--require-root"
+text zg_e_vp_hex "REFUSED: expected_root_hex must be 64 lowercase hex characters"
+text zg_e_vp_kbin "REFUSED: standalone evidentia_kernel_v2 binary not found"
+text zg_e_vp_slab "REFUSED: slab missing, empty, or invalid OMEV02 magic"
+text zg_e_vp_exec "REFUSED: execve failed for standalone evidentia_kernel_v2"
 
 fn zg_d_less a ulong b ulong to bool
 i = ulong 0
@@ -56,34 +72,159 @@ i = add i 1
 end
 end
 
-fn zg_derive_into_obuf rnm view uchar * dir_p view uchar * to bool
-if not zp_scan_lean_dir dir_p
+fn zg_d_safe_text s view uchar * to bool
+n = len s
+if eq n 0
 ret false
 end
-zg_d_sort
-put zg_on 0 0
-zg_ot zg_lf_h1
-zg_ot rnm
-zg_ot zg_lf_h2
-cnt = get zg_dnc 0
-for i ulong cnt bound 9223372036854775807
-zg_ot zg_lf_t1
-zg_d_emit_name get zg_do i
-zg_ot zg_lf_t2
+for i ulong n bound 4096
+c = get s i
+if or or eq c 34 eq c 92 or eq c 10 eq c 13
+ret false
 end
-zg_ot zg_lf_t3
-for i ulong cnt bound 9223372036854775807
-zg_ot zg_lf_l1
-zg_d_emit_name get zg_do i
-zg_ot zg_lf_l2
 end
 ret true
 end
 
-fn zg_cmd_derive_lakefile to int
+fn zg_d_safe_name off ulong to bool
+i = ulong 0
+while true bound 4096
+c = get zg_dn add off i
+if eq c 0
+break
+end
+if or or eq c 34 eq c 92 or or eq c 10 eq c 13 eq c 47
+ret false
+end
+i = add i 1
+end
+ret gt i 0
+end
+
+fn zg_d_join_evp dir_p view uchar * off ulong to bool
+dl = len dir_p
+if or eq dl 0 ge dl 4090
+ret false
+end
+sl = ulong 0
+while true bound 4096
+if eq get zg_dn add off sl 0
+break
+end
+sl = add sl 1
+end
+if eq sl 0
+ret false
+end
+need_sl = ulong 1
+if eq get dir_p sub dl 1 47
+need_sl = 0
+end
+tot = add add add dl need_sl sl 4
+if ge tot 4096
+ret false
+end
+for i ulong dl bound 4096
+put zg_p2 i get dir_p i
+end
+pos = dl
+if eq need_sl 1
+put zg_p2 pos 47
+pos = add pos 1
+end
+for j ulong sl bound 4096
+put zg_p2 add pos j get zg_dn add off j
+end
+pos = add pos sl
+for k ulong 4
+put zg_p2 add pos k get zg_evp_ext k
+end
+put zg_p2l 0 tot
+ret true
+end
+
+fn zg_d_emit_shdig to void
+d = new uchar 32 0
+for i ulong 32
+put d i get sh_dig i
+end
+zg_ohex32 d
+end
+
+fn zg_derive_evp_into_obuf rnm view uchar * dir_p view uchar * to bool
+if not zg_d_safe_text rnm
+ret false
+end
+if not zp_scan_evp_dir dir_p
+ret false
+end
+cnt = get zg_dnc 0
+put zg_on 0 0
+zg_ot zg_em_h1
+zg_ot rnm
+zg_ot zg_em_h2
+zg_odec cnt
+zg_ot zg_em_h3
+for i ulong cnt bound 9223372036854775807
+off = get zg_do i
+if not zg_d_safe_name off
+ret false
+end
+if not zg_d_join_evp dir_p off
+ret false
+end
+fl = zg_load_p2
+if lt fl 0
+ret false
+end
+zg_sha_buf ulong fl
+zg_ot zg_em_m1
+zg_d_emit_name off
+zg_ot zg_em_m2
+zg_d_emit_name off
+zg_ot zg_em_m3
+zg_d_emit_shdig
+zg_ot zg_em_m4
+end
+blen = get zg_on 0
+zg_sha_obuf blen
+zg_ot zg_em_b1
+zg_d_emit_shdig
+zg_ot zg_em_b2
+ret true
+end
+
+fn zg_d_flag_eq a view uchar * n ulong b view uchar * to bool
+if ne n len b
+ret false
+end
+for i ulong n bound 64
+if ne get a i get b i
+ret false
+end
+end
+ret true
+end
+
+fn zg_d_obuf_eq_buf n ulong to bool
+if ne get zg_on 0 n
+ret false
+end
+for i ulong n bound 9223372036854775807
+if ne get zg_obuf i get zg_buf i
+ret false
+end
+end
+ret true
+end
+
+fn zg_cmd_derive_evp_manifest to int
 rnm = new uchar 256 0
 dirp = new uchar 4096 0
-if ne zp_argc 4
+flg = new uchar 32 0
+bsha = new uchar 32 0
+ac = zp_argc
+if and ne ac 4 ne ac 6
 zg_err zg_e_usage
 ret 60
 end
@@ -97,10 +238,165 @@ if or le dl 0 ge dl 4095
 zg_err zg_e_usage
 ret 60
 end
-if not zg_derive_into_obuf part rnm 0 ulong rl part dirp 0 ulong dl
+if eq ac 6
+fl = zp_argread 4 flg 31
+if or le fl 0 ge fl 31
+zg_err zg_e_usage
+ret 60
+end
+if not zg_d_flag_eq part flg 0 ulong fl ulong fl zg_em_chk
+zg_err zg_e_usage
+ret 60
+end
+end
+if not zg_derive_evp_into_obuf part rnm 0 ulong rl part dirp 0 ulong dl
 zg_err zg_e_io
 ret 62
 end
+if eq ac 4
 zg_oflush 1
 ret 0
+end
+for i ulong 32
+put bsha i get sh_dig i
+end
+ml = zg_load_arg 5
+if lt ml 0
+zg_err zg_e_io
+ret 62
+end
+if not zg_d_obuf_eq_buf ulong ml
+zg_err zg_e_evp_chk
+ret 68
+end
+put zg_on 0 0
+zg_ot zg_em_ok1
+zg_odec get zg_dnc 0
+zg_ot zg_em_ok2
+zg_ohex32 bsha
+zg_ob 10
+zg_oflush 1
+ret 0
+end
+
+fn zg_cmd_derive_lakefile_retired to int
+zg_err zg_e_lf_ret
+ret 64
+end
+
+fn zg_vp_is_lhex64 s view uchar * n ulong to bool
+if ne n 64
+ret false
+end
+for i ulong 64
+c = get s i
+ok_d = and ge c 48 le c 57
+ok_a = and ge c 97 le c 102
+if not or ok_d ok_a
+ret false
+end
+end
+ret true
+end
+
+fn zg_vp_check_slab_p2 to bool
+hdr = new uchar 128 0
+fd = zp_open_rd_p2
+if lt fd 0
+ret false
+end
+tot = ulong 0
+while lt tot 128 bound 128
+nr = zp_read_wchunk int fd sub 128 tot
+if le nr 0
+break
+end
+unr = ulong nr
+for j ulong unr bound 128
+if lt add tot j 128
+put hdr add tot j get zg_wchunk j
+end
+end
+tot = add tot unr
+end
+xc = zp_close int fd
+if lt tot 128
+ret false
+end
+for i ulong 6
+if ne get hdr i get zg_t_omev02 i
+ret false
+end
+end
+if or ne get hdr 6 0 ne get hdr 7 0
+ret false
+end
+ret true
+end
+
+fn zg_vp_copy_p1_to_p2 to void
+n = get zg_p1l 0
+for i ulong n bound 4096
+put zg_p2 i get zg_p1 i
+end
+put zg_p2l 0 n
+end
+
+fn zg_vp_copy_p3_to_p2 to void
+n = get zg_p3l 0
+for i ulong n bound 4096
+put zg_p2 i get zg_p3 i
+end
+put zg_p2l 0 n
+end
+
+fn zg_cmd_verify_proofs to int
+rhex = new uchar 128 0
+if ne zp_argc 5
+zg_err zg_e_usage
+ret 60
+end
+kl = zp_argread_p1 2 4095
+if or le kl 0 ge kl 4095
+zg_err zg_e_usage
+ret 60
+end
+put zg_p1l 0 ulong kl
+sl = zp_argread_p3 3 4095
+if or le sl 0 ge sl 4095
+zg_err zg_e_usage
+ret 60
+end
+put zg_p3l 0 ulong sl
+hl = zp_argread 4 rhex 127
+if or le hl 0 ge hl 127
+zg_err zg_e_vp_hex
+ret 69
+end
+if not zg_vp_is_lhex64 part rhex 0 ulong hl ulong hl
+zg_err zg_e_vp_hex
+ret 69
+end
+zg_vp_copy_p1_to_p2
+if or not zp_exists_p2 zp_dir_exists_p2
+zg_err zg_e_vp_kbin
+ret 62
+end
+zg_vp_copy_p3_to_p2
+if not zg_vp_check_slab_p2
+zg_err zg_e_vp_slab
+ret 74
+end
+zg_pkt_reset
+zg_pkt_push_p1
+zg_pkt_push zg_vp_f_ver
+zg_pkt_push_p3
+zg_pkt_push zg_vp_f_noax
+zg_pkt_push zg_vp_f_root
+zg_pkt_push part rhex 0 64
+zg_env_reset
+zg_env_push zg_t_epath
+rc = zp_exec_pkt
+zg_err zg_e_vp_exec
+ret rc
 end

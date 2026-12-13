@@ -1,0 +1,20 @@
+; Native OMEV02 .evp T2 merge fixture (base)
+recursive Nat 0 0 2 Type
+ctor Nat.zero 0 Nat
+ctor Nat.succ 1 (forall n Nat Nat)
+
+inductive Bit 0 0 2 Type
+ctor Bit.z 0 Bit
+ctor Bit.o 0 Bit
+
+def Alpha.wrap (forall b Bit Bit)
+  (fun b Bit b)
+
+opaque Beta.tag Bit
+  Bit.z
+
+theorem Alpha.id (forall P Prop (forall h P P))
+  by intro P intro h exact h
+
+theorem Beta.id (forall Q Prop (forall k Q Q))
+  by intro Q intro k exact k

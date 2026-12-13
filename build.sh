@@ -103,6 +103,11 @@ if [ -n "$TARGET_ARG" ]; then
   esac
 else
   compile_om_host "$ROOT/bin/zinga"
+  if [ "$OS" = "Linux" ]; then
+    { printf 'target x86linux\nom2\n'; ( cd om && xargs cat < zinga/zinga.units ); } | "$OMC_BIN" > "$ROOT/bin/zinga-x86_64.new"
+    chmod +x "$ROOT/bin/zinga-x86_64.new"
+    mv -f "$ROOT/bin/zinga-x86_64.new" "$ROOT/bin/zinga-x86_64"
+  fi
 fi
 
 MV_DIR="${OMEGA_MV_DIR:-$HOME/omega-mv}"

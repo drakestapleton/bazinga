@@ -1,0 +1,3 @@
+; Fixture Beta.evp for deterministic evid.manifest derivation
+theorem Beta.identity (forall Q Prop (forall k Q Q))
+  by intro Q intro k exact k

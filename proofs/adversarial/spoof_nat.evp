@@ -1,0 +1,4 @@
+; Adversarial negative control 1: counterfeit Nat literal spoof.
+; evidentia_kernel_v2 MUST reject fail-closed (rc=75, K_ERR_TYPE / foundation closure mismatch).
+def Nat Prop (forall P Prop P)
+theorem Adversarial.FalseViaCounterfeitNat (forall P Prop P) 0

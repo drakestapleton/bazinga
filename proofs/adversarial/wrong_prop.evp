@@ -1,0 +1,5 @@
+; Adversarial negative control 3: well-formed proof term for the wrong target proposition.
+; evidentia_kernel_v2 MUST reject fail-closed (rc=76, K_ERR_DEFEQ).
+theorem Adversarial.WrongTargetProp
+  (forall P Prop (forall Q Prop (forall p P Q)))
+  (fun P Prop (fun Q Prop (fun p P p)))

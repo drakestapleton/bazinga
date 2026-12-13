@@ -1,14 +1,19 @@
 note zinga_merge.om: Consolidated cap-free T2 declaration-keyed 3-way merger (from C-0001/p2/bazinga.om).
-note Supports .om (fn <name>) and .lean (theorem/lemma/def/structure/inductive <name>) declarations.
+note Supports .om (fn <name>) and native .evp (theorem/def/opaque/inductive/recursive <name>) declarations.
+note Refuses forbidden axiom/postulate declarations fail-closed (rc=21).
 note Dynamic growable buffers (zg_m0, zg_m1, zg_m2): zero 64 KiB hard cap.
-note Exit 0: merged output on stdout. Exit 10: conflict lines on stdout. Exit 20: unsupported shape (T3, fail closed).
+note Exit 0: merged output on stdout. Exit 10: conflict lines on stdout. Exit 20: unsupported shape (T3, fail closed). Exit 21: forbidden axiom/postulate.
 
 text zg_kw_fn "fn "
 text zg_kw_thm "theorem "
-text zg_kw_lem "lemma "
 text zg_kw_def "def "
-text zg_kw_str "structure "
+text zg_kw_opq "opaque "
 text zg_kw_ind "inductive "
+text zg_kw_rec "recursive "
+text zg_kw_ax "axiom"
+text zg_kw_post "postulate"
+text zg_kw_note "note "
+text zg_e_forbid_ax "REFUSED: forbidden axiom or postulate declaration in .evp candidate"
 
 fn zg_mbyte f ulong i ulong to uchar
 if eq f 0
@@ -106,6 +111,80 @@ end
 ret kl
 end
 
+fn zg_mforbid_kw f ulong s ulong e ulong kw view uchar * to bool
+kl = zg_mprefix f s e kw
+if eq kl 0
+ret false
+end
+nxt = add s kl
+if ge nxt e
+ret true
+end
+c = zg_mbyte f nxt
+if or zg_misws c or eq c 58 or eq c 40 eq c 123
+ret true
+end
+ret false
+end
+
+fn zg_mforbid_line f ulong s ulong e ulong to bool
+p = s
+while lt p e bound 9223372036854775807
+if zg_misws zg_mbyte f p
+p = add p 1
+else
+break
+end
+end
+if ge p e
+ret false
+end
+if eq zg_mbyte f p 59
+ret false
+end
+if gt zg_mprefix f p e zg_kw_note 0
+ret false
+end
+if zg_mforbid_kw f p e zg_kw_ax
+ret true
+end
+if zg_mforbid_kw f p e zg_kw_post
+ret true
+end
+ret false
+end
+
+fn zg_mhas_forbidden f ulong to bool
+m = get zg_ml f
+pos = ulong 0
+while lt pos m bound 9223372036854775807
+e = pos
+while lt e m bound 9223372036854775807
+c = zg_mbyte f e
+if or eq c 10 eq c 13
+break
+end
+e = add e 1
+end
+if zg_mforbid_line f pos e
+ret true
+end
+if ge e m
+break
+end
+nxt = add e 1
+if eq zg_mbyte f e 13
+if lt nxt m
+if eq zg_mbyte f nxt 10
+nxt = add nxt 1
+end
+end
+end
+pos = nxt
+end
+ret false
+end
+
 fn zg_mkeyline f ulong to void
 s = get zg_ps f
 e = get zg_pe f
@@ -114,16 +193,16 @@ if eq kl 0
 kl = zg_mprefix f s e zg_kw_thm
 end
 if eq kl 0
-kl = zg_mprefix f s e zg_kw_lem
-end
-if eq kl 0
 kl = zg_mprefix f s e zg_kw_def
 end
 if eq kl 0
-kl = zg_mprefix f s e zg_kw_str
+kl = zg_mprefix f s e zg_kw_opq
 end
 if eq kl 0
 kl = zg_mprefix f s e zg_kw_ind
+end
+if eq kl 0
+kl = zg_mprefix f s e zg_kw_rec
 end
 if gt kl 0
 a = add s kl
@@ -290,6 +369,12 @@ for f ulong 3
 if not zg_mload f add f 2
 zg_err zg_e_io
 ret 62
+end
+end
+for f2 ulong 3
+if zg_mhas_forbidden f2
+zg_err zg_e_forbid_ax
+ret 21
 end
 end
 conf = zg_mwalk 0

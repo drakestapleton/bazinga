@@ -7,7 +7,9 @@ text zg_c_revoke "revoke"
 text zg_c_admit "admit"
 text zg_c_verify "verify"
 text zg_c_merge "merge"
-text zg_c_derive "derive-lakefile"
+text zg_c_derive_evp "derive-evp-manifest"
+text zg_c_derive_lf "derive-lakefile"
+text zg_c_verify_proofs "verify-proofs"
 text zg_c_serve "serve"
 text zg_c_sync "sync"
 text zg_c_serve_udp "serve-udp"
@@ -76,8 +78,14 @@ end
 if zg_cmd_eq cmd uc zg_c_merge
 ret zg_cmd_merge
 end
-if zg_cmd_eq cmd uc zg_c_derive
-ret zg_cmd_derive_lakefile
+if zg_cmd_eq cmd uc zg_c_derive_evp
+ret zg_cmd_derive_evp_manifest
+end
+if zg_cmd_eq cmd uc zg_c_derive_lf
+ret zg_cmd_derive_lakefile_retired
+end
+if zg_cmd_eq cmd uc zg_c_verify_proofs
+ret zg_cmd_verify_proofs
 end
 if zg_cmd_eq cmd uc zg_c_serve
 ret zg_cmd_serve

@@ -485,7 +485,7 @@ rc = zp_c1 17 dp
 ret true
 end
 
-note --- Darwin opendir/readdir scanner for *.lean ---
+note --- Darwin opendir/readdir scanner for *.evp (sorted, ignoring non-.evp and subdirs) ---
 fn zp_dn_push c uchar to void
 n = get zg_dnl 0
 if not zp_ensure_dn add n 1
@@ -504,17 +504,45 @@ put zg_do cnt off
 put zg_dnc 0 add cnt 1
 end
 
-fn zp_has_lean bf view uchar * s ulong n ulong to bool
-if le n 5
+fn zp_has_evp bf view uchar * s ulong n ulong to bool
+if le n 4
 ret false
 end
-base = sub add s n 5
-for i ulong 5
-if ne get bf add base i get zg_lf_ext i
+base = sub add s n 4
+for i ulong 4
+if ne get bf add base i get zg_evp_ext i
 ret false
 end
 end
 ret true
+end
+
+fn zp_entry_is_dir dir_p view uchar * bf view uchar * ns ulong nl ulong to bool
+dl = len dir_p
+if or eq dl 0 eq nl 0
+ret true
+end
+need_sl = ulong 1
+if eq get dir_p sub dl 1 47
+need_sl = 0
+end
+tot = add add dl need_sl nl
+if ge tot 4096
+ret true
+end
+for i ulong dl bound 4096
+put zg_p2 i get dir_p i
+end
+pos = dl
+if eq need_sl 1
+put zg_p2 pos 47
+pos = add pos 1
+end
+for j ulong nl bound 4096
+put zg_p2 add pos j get bf add ns j
+end
+put zg_p2l 0 tot
+ret zp_dir_exists_p2
 end
 
 fn zp_has_omza bf view uchar * s ulong n ulong to bool
@@ -571,7 +599,31 @@ rc = zp_c1 17 dp
 ret true
 end
 
-fn zp_scan_lean_dir dir_p view uchar * to bool
+fn zp_mac_evp_push dir_p view uchar * db view uchar 1056 nlen ulong to void
+if not zp_has_evp part db 0 1056 21 nlen
+ret
+end
+dtype = get db 20
+if eq dtype 4
+ret
+end
+if and ne dtype 8 and ne dtype 0 ne dtype 10
+ret
+end
+if ne dtype 8
+if zp_entry_is_dir dir_p part db 0 1056 21 nlen
+ret
+end
+end
+stem = sub nlen 4
+zp_do_push get zg_dnl 0
+for j ulong stem bound 1024
+zp_dn_push get db add 21 j
+end
+zp_dn_push 0
+end
+
+fn zp_scan_evp_dir dir_p view uchar * to bool
 db = new uchar 1056 0
 dl = len dir_p
 if or eq dl 0 ge dl 4096
@@ -599,17 +651,11 @@ nlen = 1024
 end
 if gt nlen 0
 r2 = zp_c3 2 bitcast ulong libptr db 21 1024 add ent 21 nlen
-if zp_has_lean part db 0 1056 21 nlen
-stem = sub nlen 5
-zp_do_push get zg_dnl 0
-for j ulong stem bound 1024
-zp_dn_push get db add 21 j
-end
-zp_dn_push 0
-end
+zp_mac_evp_push dir_p db nlen
 end
 end
 rc = zp_c1 17 dp
+zg_d_sort
 ret true
 end
 
@@ -709,6 +755,21 @@ ap = bitcast ulong libptr zp_argvp 0 576
 ep = bitcast ulong libptr zp_envp 0 576
 rx = zp_c3 20 exe ap ep
 ex = zp_c1 22 127
+end
+
+fn zp_exec_pkt to int
+poff = new ulong 1 0
+if or not zp_unpack_argv poff not zp_unpack_env poff
+ret 127
+end
+exe = ulong 0
+for bi ulong 8
+exe = or exe shl ulong get zp_argvp bi mul bi 8
+end
+ap = bitcast ulong libptr zp_argvp 0 576
+ep = bitcast ulong libptr zp_envp 0 576
+rx = zp_c3 20 exe ap ep
+ret 127
 end
 
 fn zp_run_pkt to bool

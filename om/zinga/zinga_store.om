@@ -1,6 +1,6 @@
 note zinga_store.om: OMZG01 Dual-Root append-only segment store, OMFB01-aligned GRANT/REVOKE, OMRC01 + MDL rent admission, and RSI REFUSAL_TUPLE logging.
 
-text zg_e_usage "usage: zinga keygen|init|grant|revoke|admit|verify|merge|derive-lakefile|serve|sync|serve-udp|sync-udp|wake|export-git ..."
+text zg_e_usage "usage: zinga keygen|init|grant|revoke|admit|verify|merge|derive-evp-manifest|verify-proofs|serve|sync|serve-udp|sync-udp|wake|export-git ..."
 text zg_e_badkey "REFUSED: key file must be exactly 32 raw bytes"
 text zg_e_badseg "REFUSED: zinga.seg missing, truncated, or corrupted"
 text zg_e_badsig "REFUSED: Ed25519 signature verification failed"

@@ -342,7 +342,7 @@ xc = fclose int fd
 ret true
 end
 
-note --- directory scan for *.lean into zg_dn/zg_do ---
+note --- directory scan for *.evp into zg_dn/zg_do (sorted, ignoring non-.evp and subdirs) ---
 fn zp_dn_push c uchar to void
 n = get zg_dnl 0
 if not zp_ensure_dn add n 1
@@ -361,20 +361,48 @@ put zg_do cnt off
 put zg_dnc 0 add cnt 1
 end
 
-fn zp_has_lean bf view uchar * s ulong n ulong to bool
-if le n 5
+fn zp_has_evp bf view uchar * s ulong n ulong to bool
+if le n 4
 ret false
 end
-base = sub add s n 5
-for i ulong 5
-if ne get bf add base i get zg_lf_ext i
+base = sub add s n 4
+for i ulong 4
+if ne get bf add base i get zg_evp_ext i
 ret false
 end
 end
 ret true
 end
 
-fn zp_dents_chunk bf view uchar * n ulong to void
+fn zp_entry_is_dir dir_p view uchar * bf view uchar * ns ulong nl ulong to bool
+dl = len dir_p
+if or eq dl 0 eq nl 0
+ret true
+end
+need_sl = ulong 1
+if eq get dir_p sub dl 1 47
+need_sl = 0
+end
+tot = add add dl need_sl nl
+if ge tot 4096
+ret true
+end
+for i ulong dl bound 4096
+put zg_p2 i get dir_p i
+end
+pos = dl
+if eq need_sl 1
+put zg_p2 pos 47
+pos = add pos 1
+end
+for j ulong nl bound 4096
+put zg_p2 add pos j get bf add ns j
+end
+put zg_p2l 0 tot
+ret zp_dir_exists_p2
+end
+
+fn zp_dents_chunk dir_p view uchar * bf view uchar * n ulong to void
 off = ulong 0
 while lt off n bound 9223372036854775807
 if gt add off 20 n
@@ -387,6 +415,7 @@ end
 if gt add off recl n
 break
 end
+dtype = get bf add off 18
 ns = add off 19
 nl = ulong 0
 while lt add ns nl add off recl bound 4096
@@ -395,13 +424,25 @@ break
 end
 nl = add nl 1
 end
-if zp_has_lean bf ns nl
-stem = sub nl 5
+if zp_has_evp bf ns nl
+if ne dtype 4
+if or eq dtype 8 or eq dtype 0 eq dtype 10
+ok = true
+if ne dtype 8
+if zp_entry_is_dir dir_p bf ns nl
+ok = false
+end
+end
+if ok
+stem = sub nl 4
 zp_do_push get zg_dnl 0
 for i ulong stem bound 4096
 zp_dn_push get bf add ns i
 end
 zp_dn_push 0
+end
+end
+end
 end
 off = add off recl
 end
@@ -475,7 +516,7 @@ xc = fclose int fd
 ret ge kr 0
 end
 
-fn zp_scan_lean_dir dir_p view uchar * to bool
+fn zp_scan_evp_dir dir_p view uchar * to bool
 bf = new uchar 32768 0
 fd = fopen dir_p 0 len dir_p 16384 0
 if lt fd 0
@@ -489,13 +530,21 @@ kr = getdnts int fd bf 0 32768
 if le kr 0
 break
 end
-zp_dents_chunk part bf 0 ulong kr ulong kr
+zp_dents_chunk dir_p part bf 0 ulong kr ulong kr
 end
 xc = fclose int fd
-ret ge kr 0
+if lt kr 0
+ret false
+end
+zg_d_sort
+ret true
 end
 
 note --- process exec ---
+fn zp_exec_pkt to int
+xe = execenv zg_pkt 0 get zg_pkl 0 zg_env 0 get zg_envl 0
+ret 127
+end
 fn zp_run_pkt to bool
 pid = fork
 if lt pid 0

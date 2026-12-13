@@ -433,6 +433,16 @@ end
 sh_all n
 end
 
+fn zg_sha_obuf n ulong to void
+if gt n 16777216
+exit 63
+end
+for i ulong n bound 16777216
+put sh_dat i get zg_obuf i
+end
+sh_all n
+end
+
 fn zg_sha_ublob n ulong to void
 if gt n 16777216
 exit 63
@@ -525,6 +535,23 @@ put zg_pkt p uchar and la 255
 put zg_pkt add p 1 uchar and shr la 8 255
 for i ulong la bound 4096
 put zg_pkt add add p 2 i get a i
+end
+put zg_pkl 0 add add p 2 la
+c = add or ulong get zg_pkt 0 shl ulong get zg_pkt 1 8 1
+put zg_pkt 0 uchar and c 255
+put zg_pkt 1 uchar and shr c 8 255
+end
+
+fn zg_pkt_push_p1 to void
+p = get zg_pkl 0
+la = get zg_p1l 0
+if gt add add p 2 la 8192
+exit 63
+end
+put zg_pkt p uchar and la 255
+put zg_pkt add p 1 uchar and shr la 8 255
+for i ulong la bound 4096
+put zg_pkt add add p 2 i get zg_p1 i
 end
 put zg_pkl 0 add add p 2 la
 c = add or ulong get zg_pkt 0 shl ulong get zg_pkt 1 8 1

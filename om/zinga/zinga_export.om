@@ -1,6 +1,6 @@
 note zinga_export.om: Deterministic Pure-OM-2 Git projection from verified OMZG01 store (export-git).
-note Replays and verifies full segment + blobs first, derives lakefile.toml if proofs/ exists,
-note writes zinga.frontier, commits deterministically, and verifies git fsck --quick.
+note Replays and verifies full segment + blobs first, derives proofs/evid.manifest if proofs/ exists,
+note writes zinga.frontier, commits deterministically, and verifies git fsck --connectivity-only.
 
 text zg_ex_git "/usr/bin/git"
 text zg_ex_c "-C"
@@ -12,10 +12,10 @@ text zg_ex_fsck "fsck"
 text zg_ex_qk "--connectivity-only"
 text zg_ex_fr "/zinga.frontier"
 text zg_ex_pr "/proofs"
-text zg_ex_lf "/lakefile.toml"
+text zg_ex_mf "/proofs/evid.manifest"
 text zg_ex_fnm "zinga.frontier"
-text zg_ex_lnm "lakefile.toml"
-text zg_ex_ynm "yang"
+text zg_ex_mnm "proofs/evid.manifest"
+text zg_ex_rnm "bazinga"
 text zg_ex_fh1 "frontier="
 text zg_ex_fh2 "\nrecords="
 text zg_ex_fh3 "\npromotes="
@@ -57,7 +57,7 @@ zg_env_push zg_ex_e5
 zg_env_push zg_ex_e6
 end
 
-fn zg_ex_git_commit has_lf ulong fr view uchar 32 to bool
+fn zg_ex_git_commit has_mf ulong fr view uchar 32 to bool
 msg = new uchar 96 0
 rlen = get zg_p3l 0
 ml = len zg_ex_msg
@@ -75,8 +75,8 @@ zg_pkt_push zg_ex_c
 zg_pkt_push_p3
 zg_pkt_push zg_ex_add
 zg_pkt_push zg_ex_fnm
-if eq has_lf 1
-zg_pkt_push zg_ex_lnm
+if eq has_mf 1
+zg_pkt_push zg_ex_mnm
 end
 zg_ex_env_setup
 if not zp_run_pkt
@@ -104,10 +104,48 @@ zg_ex_env_setup
 ret zp_run_pkt
 end
 
+fn zg_ex_read_rnm dst edit uchar 256 to ulong
+ac = zp_argc
+if eq ac 5
+rnl = zp_argread 4 dst 255
+if or le rnl 0 ge rnl 255
+ret 0
+end
+ret ulong rnl
+end
+rnlen = len zg_ex_rnm
+for ri ulong rnlen bound 64
+put dst ri get zg_ex_rnm ri
+end
+ret rnlen
+end
+
+fn zg_ex_write_frontier fr view uchar 32 to bool
+put zg_on 0 0
+zg_ot zg_ex_fh1
+zg_ohex32 fr
+zg_ot zg_ex_fh2
+zg_odec get zg_stat 0
+zg_ot zg_ex_fh3
+zg_odec get zg_stat 1
+zg_ot zg_ex_fh4
+zg_odec get zg_stat 2
+zg_ob 10
+pf = zg_ex_repo_join zg_ex_fr
+ret zg_write_p2_obuf 420
+end
+
 fn zg_cmd_export_git to int
 fr = new uchar 32 0
 pdir = new uchar 4096 0
-if ne zp_argc 4
+rnm = new uchar 256 0
+ac = zp_argc
+if and ne ac 4 ne ac 5
+zg_err zg_e_usage
+ret 60
+end
+rnlen = zg_ex_read_rnm rnm
+if eq rnlen 0
 zg_err zg_e_usage
 ret 60
 end
@@ -125,37 +163,26 @@ zg_err zg_e_usage
 ret 60
 end
 put zg_p3l 0 ulong rl
-put zg_on 0 0
-zg_ot zg_ex_fh1
-zg_ohex32 fr
-zg_ot zg_ex_fh2
-zg_odec get zg_stat 0
-zg_ot zg_ex_fh3
-zg_odec get zg_stat 1
-zg_ot zg_ex_fh4
-zg_odec get zg_stat 2
-zg_ob 10
-pf = zg_ex_repo_join zg_ex_fr
-if not zg_write_p2_obuf 420
+if not zg_ex_write_frontier fr
 zg_err zg_e_io
 ret 66
 end
 pp = zg_ex_repo_join zg_ex_pr
-has_lf = ulong 0
+has_mf = ulong 0
 if zp_dir_exists_p2
 for i ulong pp bound 4096
 put pdir i get zg_p2 i
 end
-if zg_derive_into_obuf zg_ex_ynm part pdir 0 pp
-plf = zg_ex_repo_join zg_ex_lf
+if zg_derive_evp_into_obuf part rnm 0 rnlen part pdir 0 pp
+pmf = zg_ex_repo_join zg_ex_mf
 if not zg_write_p2_obuf 420
 zg_err zg_e_io
 ret 66
 end
-has_lf = 1
+has_mf = 1
 end
 end
-if not zg_ex_git_commit has_lf fr
+if not zg_ex_git_commit has_mf fr
 zg_err zg_ex_fail
 ret 67
 end

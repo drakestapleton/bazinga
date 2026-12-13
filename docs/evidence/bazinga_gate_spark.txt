@@ -1,4 +1,4 @@
-PASS inspector-strict-11-modules
+PASS inspector-strict-all-modules
 PASS keygen-hot (rc=0)
 PASS keygen-cold (rc=0)
 PASS keygen-agent (rc=0)
@@ -28,16 +28,26 @@ PASS merge-om-composed
 PASS merge-om-conflict (rc=10)
 PASS merge-om-conflict-node
 PASS merge-om-shape (rc=20)
-PASS merge-lean-clean (rc=0)
-PASS merge-lean-composed
-PASS merge-lean-conflict (rc=10)
-PASS merge-lean-conflict-node
+PASS merge-evp-clean (rc=0)
+PASS merge-evp-composed
+PASS merge-evp-conflict (rc=10)
+PASS merge-evp-conflict-node
+PASS neg-merge-evp-axiom (rc=21)
+PASS neg-merge-evp-postulate (rc=21)
+PASS merge-evp-nocap-100kb (rc=0)
+PASS merge-evp-nocap-100kb-composed
 PASS merge-nocap-100kb (rc=0)
 PASS merge-nocap-100kb-content
-PASS derive-run1 (rc=0)
-PASS derive-run2 (rc=0)
-PASS derive-deterministic
-PASS derive-module-count-3
+PASS derive-evp-run1 (rc=0)
+PASS derive-evp-run2 (rc=0)
+PASS derive-evp-deterministic
+PASS derive-evp-module-count-3
+PASS derive-evp-check-ok (rc=0)
+PASS derive-evp-check-msg
+PASS neg-derive-evp-tamper (rc=68)
+PASS derive-evp-repo-canonical (rc=0)
+PASS neg-derive-lakefile-retired (rc=64)
+PASS neg-derive-lakefile-fail-closed
 PASS keygen-agent2 (rc=0)
 PASS grant-agent2 (rc=0)
 PASS sync-cold-pull (rc=0)
@@ -74,11 +84,151 @@ PASS verify-udp-pushed-srv (rc=0)
 PASS verify-udp-pushed-srv-counts
 PASS sync-udp-push-frontier-match
 PASS neg-sync-udp-diverged (rc=52)
+cp: -r not specified; omitting directory './tests/fixtures/proofs_evp/IgnoredSubdir.evp'
 PASS export-git (rc=0)
 PASS export-git-msg
 PASS export-git-frontier-file
-PASS export-git-derived-lakefile
+PASS export-git-derived-evid-manifest-no-lakefile
+PASS export-git-manifest-check (rc=0)
 PASS export-git-fsck-clean
 PASS neg-export-tampered-store (rc=24)
-PASS lean4-bazinga-protocol-law
-BAZINGA_GATE pass=83 fail=0
+PASS verify-proofs-omev02 (rc=0)
+PASS verify-proofs-omev02-zero-axioms
+PASS correspondence-manifest-77-of-77
+PASS adv-author-spoof-nat (rc=0)
+PASS neg-adv-spoof-nat-kernel (rc=75)
+PASS neg-adv-inject-axiom-store (rc=85)
+PASS adv-author-wrong-prop (rc=0)
+PASS neg-adv-wrong-prop-kernel (rc=76)
+PASS neg-verify-proofs-tamper-1byte (rc=74)
+PASS neg-verify-proofs-wrong-root (rc=74)
+PASS neg-verify-proofs-bad-hex (rc=69)
+PASS clean-room-no-lean-on-path (external_solvers_exec=0)
+PASS clean-room-verify-proofs (rc=0)
+PASS clean-room-derive-manifest (rc=0)
+PASS keygen-anon1 (rc=0)
+PASS keygen-anon2 (rc=0)
+PASS lat-init-a (rc=0)
+PASS lat-init-b (rc=0)
+PASS neg-nonroot-policy (rc=31)
+PASS policy-init-a (rc=0)
+PASS policy-init-b (rc=0)
+PASS admit-atom-a-code (rc=0)
+PASS admit-atom-a-gene (rc=0)
+PASS admit-atom-a-strand (rc=0)
+PASS neg-atom-bad-omrc (rc=41)
+PASS neg-atom-low-mdl (rc=42)
+PASS neg-atom-bad-canary (rc=43)
+PASS admit-atom-b-codeb (rc=0)
+PASS admit-atom-b-ka-win (rc=0)
+PASS lunion-ab (rc=0)
+PASS lunion-ba (rc=0)
+PASS lattice-union-commutative-root
+PASS project-u1-out (rc=0)
+PASS project-counts-and-refusals
+PASS project-mdl640-winner-materialized
+PASS has-gene-active (rc=0)
+PASS lattice-sync-udp-ab (rc=0)
+PASS neg-udp-push-atom-tamper (reply=0xfe)
+PASS project-lat-a-post-udp (rc=0)
+PASS lattice-sync-udp-confluent
+PASS lattice-sync-udp-matches-union
+PASS lat-init-c (rc=0)
+PASS lattice-sync-tcp-ca (rc=0)
+PASS lattice-sync-tcp-confluent
+PASS neg-unsigned-omqt01-refused (rc=61)
+PASS neg-none-omqt-qfl1-refused (rc=61)
+PASS craft-omqt-bridge (rc=0)
+PASS craft-omqt-funnel (rc=0)
+PASS neg-tamper-omqt-bridge-sig (rc=61)
+PASS neg-wrong-target-omqt-bridge (rc=61)
+PASS neg-wrong-signer-omqt-bridge (rc=61)
+PASS neg-bad-omqt-funnel-trailer (rc=61)
+PASS neg-tamper-omqt-funnel-sig (rc=61)
+PASS quarantine-anon2 (rc=0)
+PASS neg-quarantined-admit (rc=32)
+PASS project-post-quarantine (rc=0)
+PASS quarantine-excludes-actor-from-frontier
+PASS lat-init-fun (rc=0)
+PASS quarantine-funnel-accept (rc=0)
+PASS verify-lat-fun (rc=0)
+PASS unquarantine-cold-none (rc=0)
+PASS lat-init-omin (rc=0)
+PASS policy-init-omin (rc=0)
+PASS admit-atom-omin-pass (rc=0)
+PASS neg-admit-missing-omin (rc=44)
+PASS neg-admit-tamper-omin (rc=44)
+PASS neg-admit-xid-breach (rc=44)
+PASS neg-admit-p99-breach (rc=44)
+PASS neg-admit-cli-lat-breach (rc=44)
+PASS omin-rsi-stats (rc=0)
+PASS omin-refusal-tuples-logged
+PASS cold-freeze (rc=0)
+PASS neg-has-gene-frozen (rc=64)
+PASS project-frozen-check (rc=0)
+PASS cold-guardian-freeze-membrane
+PASS rsi-stats (rc=0)
+PASS rsi-stats-counts
+PASS rsi-export (rc=0)
+PASS rsi-export-rows-8
+PASS crumb-init (rc=0)
+PASS crumb-init-msg
+PASS crumb-emit-ep1 (rc=0)
+PASS crumb-emit-ep1-msg
+PASS crumb-emit-ep2 (rc=0)
+PASS crumb-emit-ep2-msg
+PASS crumb-streaming-belief-hash-stable (50d361aff2bf2f0a)
+PASS crumb-verify-ok (rc=0)
+PASS crumb-verify-ok-msg
+PASS crumb-pulse-raw (rc=0)
+PASS crumb-pulse-raw-content
+PASS crumb-pulse-claude (rc=0)
+PASS crumb-pulse-claude-jq
+PASS crumb-pulse-codex (rc=0)
+PASS crumb-pulse-codex-jq
+PASS crumb-pulse-agy-t1 (rc=0)
+PASS crumb-pulse-agy-turn1-jq
+PASS crumb-pulse-agy-t2 (rc=0)
+PASS crumb-pulse-agy-turn2-0B-dedupe
+PASS crumb-pulse-missing-hook (rc=0)
+PASS crumb-pulse-missing-hook-safe
+PASS crumb-stamp (rc=0)
+PASS crumb-stamp-format
+PASS crumb-audit-clean (rc=0)
+PASS crumb-audit-clean-msg
+PASS neg-crumb-audit-drift-hash (rc=75)
+PASS neg-crumb-audit-drift-hash-msg
+PASS neg-crumb-audit-drift-legacy (rc=75)
+PASS neg-crumb-audit-drift-legacy-msg
+PASS neg-crumb-probe-closed (rc=0)
+PASS neg-crumb-probe-port-19999-down
+PASS crumb-init-srv-udp (rc=0)
+PASS crumb-init-pull-udp (rc=0)
+PASS crumb-push-udp (rc=0)
+PASS crumb-push-udp-msg
+PASS crumb-push-udp-bit-exact
+PASS crumb-pull-udp (rc=0)
+PASS crumb-pull-udp-msg
+PASS crumb-pull-udp-bit-exact
+PASS crumb-pulse-offline-fallback (rc=0)
+PASS crumb-pulse-offline-fallback-cached
+PASS neg-crumb-tamper-1byte-verify (rc=73)
+PASS neg-crumb-udp-tamper-1byte-254 (reply=0xfe)
+PASS neg-crumb-udp-tamper-srv-unchanged
+PASS crumb-init-evil (rc=0)
+PASS neg-crumb-forged-key-verify (rc=74)
+PASS neg-crumb-forged-key-push-udp (rc=51)
+PASS neg-crumb-forged-key-srv-unchanged
+PASS crumb-init-stale (rc=0)
+PASS crumb-verify-stale-ep1 (rc=0)
+PASS neg-crumb-stale-replay-push-udp (rc=51)
+PASS neg-crumb-stale-replay-srv-keeps-ep2
+PASS crumb-init-srv-tcp (rc=0)
+PASS crumb-init-pull-tcp (rc=0)
+PASS crumb-push-tcp (rc=0)
+PASS crumb-push-tcp-msg
+PASS crumb-pull-tcp (rc=0)
+PASS crumb-pull-tcp-msg
+PASS crumb-push-tcp-bit-exact
+PASS crumb-pull-tcp-bit-exact
+BAZINGA_GATE pass=232 fail=0

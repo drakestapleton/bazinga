@@ -1,0 +1,79 @@
+# Lean 4 to Native Evidentia OMEV02 Cross-Engine Cutover Parity Receipt
+
+Timestamp (UTC): 2026-12-13T23:01:44Z
+Repository: bazinga (base HEAD aebb308)
+Scope: Final side-by-side verification of proofs/BazingaProtocolLaw.lean (Lean 4.36.0) vs proofs/BazingaProtocolLaw.evp + proofs/BazingaProtocolLaw.omev2 (standalone Evidentia commit 61ed15d6327b) immediately prior to surgical Lean excision.
+
+## 1. Input Artifact SHA-256 Digests
+
+- `proofs/BazingaProtocolLaw.lean` (701 lines, retired post-capture): `02c92caf4fb69e770c22bfdbe3a03003220d5ba8b47777c5003707619e1c89ac`
+- `proofs/BazingaProtocolLaw.evp` (6055 lines, 562120 bytes): `e14dabf175aa2a13eebcefbbb222bbc55d77e3ca3643bb17b4d488eebfe3842d`
+- `proofs/BazingaProtocolLaw.omev2` (1980000 bytes, 479 declarations): `67de0774cbd1a3959732f5bc828cde37e7af535a9d5f4f3e2562d098a8fd6e7f`
+- `proofs/correspondence_manifest.tsv` (77 theorem rows): `0bd179c82e18a70727a952ced5f41192f4e3eb38e37d7a9ac80e023baa342687`
+- `proofs/adversarial/spoof_nat.evp`: `8b45bab98271664ec479346fa1de62adae2f99fec61d89e3a8bdf2ab54db43a6`
+- `proofs/adversarial/inject_axiom.evp`: `985368bb047fa400617836999d20e6f8246f7ebdbdedb76f367e4c96e00085c6`
+- `proofs/adversarial/wrong_prop.evp`: `24309ce304eb968a780dca0e4657b6b6797315d8efe1dd915c0294e9c958d087`
+- Standalone `evidentia_kernel_v2` (Linux aarch64, commit `61ed15d6327b`): `a660e71cdff2f96a90afdcac826ab643e9eb45d270e970b9facb5808020f60dc`
+- Standalone `evidentia_store` (Linux aarch64, commit `61ed15d6327b`): `f82d0e926b79bbbd3637d01c61d7e3464dbdd94f1900b74b78cfc57448889049`
+
+## 2. Side A: Legacy Lean 4.36.0 Pre-Excision Run
+
+Version: Lean (version 4.36.0, aarch64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)
+Command: `lean -DwarningAsError=true proofs/BazingaProtocolLaw.lean`
+Exit code: `0`
+Audit counters: `theorem_declarations=44 (32 positive + 12 broken-model negative controls neg_ctrl_01..neg_ctrl_12)`, `sorry_count=0`, `native_decide_count=0`, `warnings=0`, `axioms=[propext, Classical.choice, Quot.sound]`
+`broken_model_controls`: `12/12 refuted (neg_ctrl_01..neg_ctrl_12)`
+
+Observed `#print axioms` output:
+```text
+'BazingaProtocolLaw.omzg01_fields_ordered_within_hdr' does not depend on any axioms
+'BazingaProtocolLaw.non_root_cannot_grant' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BazingaProtocolLaw.cold_guardian_can_revoke' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BazingaProtocolLaw.promote_requires_omrc_and_mdl' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BazingaProtocolLaw.mergePair_disjoint_commutes' depends on axioms: [propext]
+'BazingaProtocolLaw.omzgu1_all_packets_fit_mtu' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BazingaProtocolLaw.neg_ctrl_01_broken_agent_self_grant' depends on axioms: [propext]
+'BazingaProtocolLaw.neg_ctrl_06_broken_public_ip_reflection' does not depend on any axioms
+'BazingaProtocolLaw.omza01_fields_ordered_within_832' does not depend on any axioms
+'BazingaProtocolLaw.beats_asymm' depends on axioms: [propext, Quot.sound]
+'BazingaProtocolLaw.pickBetter_comm_distinct' depends on axioms: [propext, Quot.sound]
+'BazingaProtocolLaw.mdl_winner_monotone_no_regression' depends on axioms: [propext, Quot.sound]
+'BazingaProtocolLaw.frozen_membrane_blocks_all_effects' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BazingaProtocolLaw.quarantined_actor_excluded_from_frontier' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BazingaProtocolLaw.strand_requires_canary_match' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BazingaProtocolLaw.neg_ctrl_08_broken_frozen_membrane_bypass' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BazingaProtocolLaw.neg_ctrl_10_broken_strand_canary_bypass' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BazingaProtocolLaw.omqt01_funnel_and_bridge_layouts_within_176' does not depend on any axioms
+'BazingaProtocolLaw.omqt01_verify_requires_sig_and_authority' does not depend on any axioms
+'BazingaProtocolLaw.omin01_budget_compliance_iff' depends on axioms: [propext]
+'BazingaProtocolLaw.neg_ctrl_11_broken_unsigned_omqt01_accepted' does not depend on any axioms
+'BazingaProtocolLaw.neg_ctrl_12_broken_omin01_budget_bypass' depends on axioms: [propext]
+```
+
+## 3. Side B: Standalone Evidentia OMEV02 Kernel v2 Run (Empty Environment, Zero Axioms)
+
+Command: `evidentia_kernel_v2 --verify-v2 proofs/BazingaProtocolLaw.omev2 --no-axioms --require-root 5371ee64c4078de467895449096b4dce00f7374305e07635feeb02eeaf45d8db`
+Exit code: `0`
+Observed stdout:
+```text
+OMEV02_KERNEL_V2_PASS profile=1 decls=479 slab_merkle_root=5371ee64c4078de467895449096b4dce00f7374305e07635feeb02eeaf45d8db payload_sha256=bd51ad0e0c9133fe714dd0d9c4b00302b1647711a44ebb9736fbd14270ea7e09 kernel_sha256=a660e71cdff2f96a90afdcac826ab643e9eb45d270e970b9facb5808020f60dc io_mode=mapnew axiom_mask=0 declared_axioms=NONE
+```
+
+## 4. 1-to-1 Correspondence & Artisan Contract Coverage Audit
+
+- `proofs/correspondence_manifest.tsv` checked against `evidentia_store goals proofs/BazingaProtocolLaw.omev2`: `MANIFEST_DIGEST_CHECK ok=77 bad=0`.
+- Lean 4 to Evidentia 1-to-1 check: `44/44` declarations mapped (`32` positive + `12` broken-model negative controls `neg_ctrl_01..neg_ctrl_12`), zero weakened hypotheses, axioms reduced from `[propext, Classical.choice, Quot.sound]` to `NONE` (`axiom_mask=0`).
+- Artisan contract law coverage (`33` theorems: `17` positive headline laws + `12` exported Artisan lemmas + `4` broken-model negative controls `neg_ctrl_13..neg_ctrl_16`):
+  - Exact 13-opcode `artisan-ops.tsv` specification table (`WEAVE 183/63/7`, `BRAID 247/63/7`, `FORGE 245/47/15`, `CAST 183/47/15`, `DARN 255/63/15`, plus all remaining opcodes 1..13) and `OMAR01` 128-byte layout.
+  - Strict `INDIVIDUAL` retention dominance (`(parent & ~cand) == 0`, arbitrary-width per-task bit monotonicity) and `DARN` contract.
+  - 16-conjunct authenticated mechanism -> capability -> recipe -> proof_root -> resource binding refusing self-certification, unverified receivers, and epistemic tier inflation.
+  - Explicit `OMEV01 -> OMEV02` migration correspondence law accounting for pinned legacy Artisan A10 `OMEV01` proofs during bridge epoch and refusing `OMEV01` in strict `OMEV02`-only epoch.
+  - Broken-model negative controls `neg_ctrl_13..neg_ctrl_16` refuting opcode-mask under-enforcement, aggregate-only retention cheat, unbound mechanism spoofing, and unmigrated `OMEV01` strict bypass.
+
+## 5. Adversarial Negative Controls (Standalone Evidentia)
+
+- Counterfeit Nat (`proofs/adversarial/spoof_nat.evp`): `evidentia_store author` rc=0, `evidentia_kernel_v2 --no-axioms` -> `rc=75` (`OMEV02_KERNEL_V2_REJECT rc=75`, primitive id=10 closure mismatch).
+- Forbidden axiom (`proofs/adversarial/inject_axiom.evp`): `evidentia_store author` -> `rc=85` (`OMEV02_SOURCE_REJECT line=3 rc=85`).
+- Wrong target proposition (`proofs/adversarial/wrong_prop.evp`): `evidentia_store author` rc=0, `evidentia_kernel_v2 --no-axioms` -> `rc=76` (`OMEV02_KERNEL_V2_REJECT rc=76`).
+- 1-byte tampered `BazingaProtocolLaw.omev2` (byte 200 flipped): `evidentia_kernel_v2 --no-axioms` -> `rc=74` (`OMEV02_KERNEL_V2_REJECT rc=74`).
+- Wrong `--require-root` hex (`00..00`): `evidentia_kernel_v2 --no-axioms` -> `rc=74` (`OMEV02_KERNEL_V2_REJECT rc=74`).

@@ -7,10 +7,15 @@ cd "$(dirname "$0")/.." || exit 2
 Z_BIN="${Z:-./bin/zinga}"
 RUNNER_BIN="${RUNNER:-}"
 OMRC="./tests/fixtures/sample.omrc"
-PROOFS_DIR="./tests/fixtures/proofs"
+PROOFS_DIR="./tests/fixtures/proofs_evp"
+EVIDENTIA_KERNEL="${EVIDENTIA_KERNEL:-$(command -v evidentia_kernel_v2 2>/dev/null || ([ -x "$HOME/.local/bin/evidentia_kernel_v2" ] && echo "$HOME/.local/bin/evidentia_kernel_v2") || echo "/tmp/evid-61ed15d-build/build/evidentia_kernel_v2")}"
+EVIDENTIA_STORE="${EVIDENTIA_STORE:-$(command -v evidentia_store 2>/dev/null || ([ -x "$HOME/.local/bin/evidentia_store" ] && echo "$HOME/.local/bin/evidentia_store") || echo "/tmp/evid-61ed15d-build/build/evidentia_store")}"
+TRUSTED_ROOT="5371ee64c4078de467895449096b4dce00f7374305e07635feeb02eeaf45d8db"
 
 [ -x "$Z_BIN" ] || { echo "FAIL: $Z_BIN not built" >&2; exit 2; }
 [ -f "$OMRC" ] || { echo "FAIL: missing OMRC fixture $OMRC" >&2; exit 2; }
+[ -x "$EVIDENTIA_KERNEL" ] || { echo "FAIL: missing standalone evidentia_kernel_v2 at $EVIDENTIA_KERNEL" >&2; exit 2; }
+[ -x "$EVIDENTIA_STORE" ] || { echo "FAIL: missing standalone evidentia_store at $EVIDENTIA_STORE" >&2; exit 2; }
 
 run_z() {
   if [ -n "$RUNNER_BIN" ]; then
@@ -18,6 +23,22 @@ run_z() {
   else
     "$Z_BIN" "$@"
   fi
+}
+
+wait_listen() {
+  local proto=$1 port=$2 _i=0
+  if command -v ss >/dev/null 2>&1; then
+    while [ "$_i" -lt 30 ]; do
+      if [ "$proto" = "tcp" ]; then
+        ss -lnt 2>/dev/null | grep -q ":$port " && return 0
+      else
+        ss -lnu 2>/dev/null | grep -q ":$port " && return 0
+      fi
+      sleep 0.1
+      _i=$((_i + 1))
+    done
+  fi
+  sleep 0.3
 }
 
 T=$(mktemp -d "${TMPDIR:-/tmp}/bazinga-gate.XXXXXX") || exit 2
@@ -135,35 +156,15 @@ check merge-om-conflict 10 run_z merge ./tests/fixtures/merge_clean_base.om ./te
 grep -q 'conflict alpha#1' "$T/out" && { pass=$((pass+1)); echo "PASS merge-om-conflict-node"; } || { fail=$((fail+1)); echo "FAIL merge-om-conflict-node"; }
 check merge-om-shape 20 run_z merge ./tests/fixtures/merge_clean_base.om ./tests/fixtures/merge_clean_left.om ./tests/fixtures/merge_shape_right.om
 
-# 11. T2 declaration merge on Lean 4 theorems (clean disjoint + same-theorem conflict)
-cat > "$T/l_base.lean" <<'EOF'
-theorem alpha : 1 + 1 = 2 := by
-  omega
-theorem beta : 2 + 2 = 4 := by
-  omega
-EOF
-cat > "$T/l_left.lean" <<'EOF'
-theorem alpha : 1 + 1 = 2 := by
-  decide
-theorem beta : 2 + 2 = 4 := by
-  omega
-EOF
-cat > "$T/l_right.lean" <<'EOF'
-theorem alpha : 1 + 1 = 2 := by
-  omega
-theorem beta : 2 + 2 = 4 := by
-  decide
-EOF
-cat > "$T/l_conf.lean" <<'EOF'
-theorem alpha : 1 + 1 = 2 := by
-  rfl
-theorem beta : 2 + 2 = 4 := by
-  omega
-EOF
-check merge-lean-clean 0 run_z merge "$T/l_base.lean" "$T/l_left.lean" "$T/l_right.lean"
-grep -q 'decide' "$T/out" && [ "$(grep -c 'decide' "$T/out")" -eq 2 ] && { pass=$((pass+1)); echo "PASS merge-lean-composed"; } || { fail=$((fail+1)); echo "FAIL merge-lean-composed"; }
-check merge-lean-conflict 10 run_z merge "$T/l_base.lean" "$T/l_left.lean" "$T/l_conf.lean"
-grep -q 'conflict alpha#1' "$T/out" && { pass=$((pass+1)); echo "PASS merge-lean-conflict-node"; } || { fail=$((fail+1)); echo "FAIL merge-lean-conflict-node"; }
+# 11. T2 declaration merge on native OMEV02 .evp files (disjoint, >100 KiB, conflict, axiom/postulate refusal)
+check merge-evp-clean 0 run_z merge ./tests/fixtures/merge_evp_base.evp ./tests/fixtures/merge_evp_left.evp ./tests/fixtures/merge_evp_right.evp
+grep -q '(fun b Bit Bit.z)' "$T/out" && grep -q 'Bit.o' "$T/out" && grep -q '(fun P Prop (fun h P h))' "$T/out" && grep -q '(fun Q Prop (fun k Q k))' "$T/out" && { pass=$((pass+1)); echo "PASS merge-evp-composed"; } || { fail=$((fail+1)); echo "FAIL merge-evp-composed"; }
+check merge-evp-conflict 10 run_z merge ./tests/fixtures/merge_evp_base.evp ./tests/fixtures/merge_evp_left.evp ./tests/fixtures/merge_evp_conflict_right.evp
+grep -q 'conflict Alpha.id#1' "$T/out" && { pass=$((pass+1)); echo "PASS merge-evp-conflict-node"; } || { fail=$((fail+1)); echo "FAIL merge-evp-conflict-node"; }
+check neg-merge-evp-axiom 21 run_z merge ./tests/fixtures/merge_evp_base.evp ./tests/fixtures/merge_evp_left.evp ./tests/fixtures/merge_evp_axiom_right.evp
+check neg-merge-evp-postulate 21 run_z merge ./tests/fixtures/merge_evp_base.evp ./tests/fixtures/merge_evp_left.evp ./tests/fixtures/merge_evp_postulate_right.evp
+check merge-evp-nocap-100kb 0 run_z merge ./tests/fixtures/merge_evp_large_base.evp ./tests/fixtures/merge_evp_large_left.evp ./tests/fixtures/merge_evp_large_right.evp
+[ "$(wc -c < "$T/out")" -gt 102400 ] && grep -q '(fun P Prop (fun h P h))' "$T/out" && grep -q '(fun Q Prop (fun k Q k))' "$T/out" && { pass=$((pass+1)); echo "PASS merge-evp-nocap-100kb-composed"; } || { fail=$((fail+1)); echo "FAIL merge-evp-nocap-100kb-composed"; }
 
 # 12. No-Hard-Caps proof: >100 KiB .om file merge (past 65,536 B)
 { echo "om2"; echo "fn big to int"; yes "note padding_line_for_no_caps_verification_past_65536_bytes" | head -n 2000; echo "ret 1"; echo "end"; } > "$T/big_base.om"
@@ -172,12 +173,20 @@ cp "$T/big_base.om" "$T/big_right.om"
 check merge-nocap-100kb 0 run_z merge "$T/big_base.om" "$T/big_left.om" "$T/big_right.om"
 grep -q '^ret 2$' "$T/out" && { pass=$((pass+1)); echo "PASS merge-nocap-100kb-content"; } || { fail=$((fail+1)); echo "FAIL merge-nocap-100kb-content"; }
 
-# 13. Deterministic derived lakefile.toml from proofs/*.lean
-check derive-run1 0 run_z derive-lakefile bazinga "$PROOFS_DIR"
-cp "$T/out" "$T/lake1.toml"
-check derive-run2 0 run_z derive-lakefile bazinga "$PROOFS_DIR"
-cmp -s "$T/lake1.toml" "$T/out" && { pass=$((pass+1)); echo "PASS derive-deterministic"; } || { fail=$((fail+1)); echo "FAIL derive-deterministic"; }
-[ "$(grep -c '^\[\[lean_lib\]\]$' "$T/lake1.toml")" -eq 3 ] && { pass=$((pass+1)); echo "PASS derive-module-count-3"; } || { fail=$((fail+1)); echo "FAIL derive-module-count-3"; }
+# 13. Deterministic derived evid.manifest from proofs/*.evp + tamper check + retired derive-lakefile refusal
+check derive-evp-run1 0 run_z derive-evp-manifest bazinga "$PROOFS_DIR"
+cp "$T/out" "$T/evid1.manifest"
+check derive-evp-run2 0 run_z derive-evp-manifest bazinga "$PROOFS_DIR"
+cmp -s "$T/evid1.manifest" "$T/out" && { pass=$((pass+1)); echo "PASS derive-evp-deterministic"; } || { fail=$((fail+1)); echo "FAIL derive-evp-deterministic"; }
+[ "$(grep -c '^\[\[evp_module\]\]$' "$T/evid1.manifest")" -eq 3 ] && grep -q '^evidentia_max_axioms = 0$' "$T/evid1.manifest" && ! grep -q 'README\|IgnoredSubdir' "$T/evid1.manifest" && { pass=$((pass+1)); echo "PASS derive-evp-module-count-3"; } || { fail=$((fail+1)); echo "FAIL derive-evp-module-count-3"; }
+check derive-evp-check-ok 0 run_z derive-evp-manifest bazinga "$PROOFS_DIR" --check "$T/evid1.manifest"
+grep -q 'ZINGA_EVP_MANIFEST_OK modules=3' "$T/out" && { pass=$((pass+1)); echo "PASS derive-evp-check-msg"; } || { fail=$((fail+1)); echo "FAIL derive-evp-check-msg: $(cat "$T/out")"; }
+cp "$T/evid1.manifest" "$T/evid_tamper.manifest"
+printf 'X' | dd of="$T/evid_tamper.manifest" bs=1 seek=10 count=1 conv=notrunc 2>/dev/null
+check neg-derive-evp-tamper 68 run_z derive-evp-manifest bazinga "$PROOFS_DIR" --check "$T/evid_tamper.manifest"
+check derive-evp-repo-canonical 0 run_z derive-evp-manifest bazinga ./proofs --check ./proofs/evid.manifest
+check neg-derive-lakefile-retired 64 run_z derive-lakefile bazinga "$PROOFS_DIR"
+[ ! -s "$T/out" ] && grep -q 'ERR_LAKEFILE_RETIRED' "$T/err" && { pass=$((pass+1)); echo "PASS neg-derive-lakefile-fail-closed"; } || { fail=$((fail+1)); echo "FAIL neg-derive-lakefile-fail-closed: out=$(cat "$T/out") err=$(cat "$T/err")"; }
 
 # 14. Loopback TCP serve + cold-pull + uptodate + raw tamper + bidirectional push
 PORT1=$((18950 + ($$ % 400)))
@@ -191,7 +200,7 @@ check grant-agent2 0 run_z grant "$T/store" "$T/agent2.pub" "$T/hot.seed"
 if [ -n "$RUNNER_BIN" ]; then "$RUNNER_BIN" "$Z_BIN" serve "$T/store" "$PORT1" 2 > "$T/srv1.log" 2> "$T/srv1.err" & else "$Z_BIN" serve "$T/store" "$PORT1" 2 > "$T/srv1.log" 2> "$T/srv1.err" & fi
 SRV1_PID=$!
 BG_PIDS="$BG_PIDS $SRV1_PID"
-sleep 0.2
+wait_listen tcp "$PORT1"
 
 check sync-cold-pull 0 run_z sync "$T/store_pull" 127.0.0.1 "$PORT1"
 grep -q 'ZINGA_SYNC_PULLED records=8' "$T/out" && { pass=$((pass+1)); echo "PASS sync-cold-pull-records"; } || { fail=$((fail+1)); echo "FAIL sync-cold-pull-records: $(cat "$T/out")"; }
@@ -208,7 +217,7 @@ check admit-on-pull 0 run_z admit "$T/store_pull" "$T/atom2.om" "$OMRC" 31000 71
 if [ -n "$RUNNER_BIN" ]; then "$RUNNER_BIN" "$Z_BIN" serve "$T/store" "$PORT2" 3 > "$T/srv2.log" 2> "$T/srv2.err" & else "$Z_BIN" serve "$T/store" "$PORT2" 3 > "$T/srv2.log" 2> "$T/srv2.err" & fi
 SRV2_PID=$!
 BG_PIDS="$BG_PIDS $SRV2_PID"
-sleep 0.2
+wait_listen tcp "$PORT2"
 
 printf 'OMZGW1\x04' > "$T/bad_blob_req"
 dd if=/dev/zero bs=1 count=32 2>/dev/null >> "$T/bad_blob_req"
@@ -243,7 +252,7 @@ check init-div-store 0 run_z init "$T/store_div" "$T/cold.seed" "$T/hot.pub"
 if [ -n "$RUNNER_BIN" ]; then "$RUNNER_BIN" "$Z_BIN" serve "$T/store_div" "$PORT3" 1 > "$T/srv3.log" 2> "$T/srv3.err" & else "$Z_BIN" serve "$T/store_div" "$PORT3" 1 > "$T/srv3.log" 2> "$T/srv3.err" & fi
 SRV3_PID=$!
 BG_PIDS="$BG_PIDS $SRV3_PID"
-sleep 0.2
+wait_listen tcp "$PORT3"
 check init-div-peer 0 run_z init "$T/store_div2" "$T/hot.seed" "$T/cold.pub"
 check neg-sync-diverged 52 run_z sync "$T/store_div2" 127.0.0.1 "$PORT3"
 wait "$SRV3_PID" 2>/dev/null || true
@@ -257,7 +266,7 @@ UDP2=$((PORT1 + 11))
 if [ -n "$RUNNER_BIN" ]; then "$RUNNER_BIN" "$Z_BIN" serve-udp "$T/store" "$UDP1" 0 > "$T/usrv1.log" 2> "$T/usrv1.err" & else "$Z_BIN" serve-udp "$T/store" "$UDP1" 0 > "$T/usrv1.log" 2> "$T/usrv1.err" & fi
 USRV1_PID=$!
 BG_PIDS="$BG_PIDS $USRV1_PID"
-sleep 0.2
+wait_listen udp "$UDP1"
 
 check sync-udp-cold-pull 0 run_z sync-udp "$T/store_upull" 127.0.0.1 "$UDP1"
 grep -q 'ZINGA_SYNC_PULLED records=9' "$T/out" && { pass=$((pass+1)); echo "PASS sync-udp-cold-pull-records"; } || { fail=$((fail+1)); echo "FAIL sync-udp-cold-pull-records: $(cat "$T/out")"; }
@@ -319,7 +328,7 @@ cmp -s "$T/store/frontier.sha256" "$T/store_upull/frontier.sha256" && { pass=$((
 if [ -n "$RUNNER_BIN" ]; then "$RUNNER_BIN" "$Z_BIN" serve-udp "$T/store_div" "$UDP2" 1 > "$T/usrv2.log" 2> "$T/usrv2.err" & else "$Z_BIN" serve-udp "$T/store_div" "$UDP2" 1 > "$T/usrv2.log" 2> "$T/usrv2.err" & fi
 USRV2_PID=$!
 BG_PIDS="$BG_PIDS $USRV2_PID"
-sleep 0.2
+wait_listen udp "$UDP2"
 check neg-sync-udp-diverged 52 run_z sync-udp "$T/store_div2" 127.0.0.1 "$UDP2"
 kill "$USRV2_PID" 2>/dev/null || true
 wait "$USRV2_PID" 2>/dev/null || true
@@ -329,27 +338,47 @@ git init -q -b main "$T/edge_repo"
 git -C "$T/edge_repo" config user.name "Bazinga Gate"
 git -C "$T/edge_repo" config user.email "gate@example.invalid"
 mkdir -p "$T/edge_repo/proofs"
-cp "$PROOFS_DIR"/*.lean "$T/edge_repo/proofs/"
-printf '[package]\nname = "bazinga"\n' > "$T/edge_repo/lakefile.toml"
+cp "$PROOFS_DIR"/*.evp "$T/edge_repo/proofs/"
 git -C "$T/edge_repo" add -A && git -C "$T/edge_repo" commit -q -m "seed edge"
 check export-git 0 run_z export-git "$T/store" "$T/edge_repo"
 grep -q 'ZINGA_EXPORT_GIT_OK frontier=' "$T/out" && { pass=$((pass+1)); echo "PASS export-git-msg"; } || { fail=$((fail+1)); echo "FAIL export-git-msg: $(cat "$T/out")"; }
 [ -f "$T/edge_repo/zinga.frontier" ] && grep -q 'promotes=3' "$T/edge_repo/zinga.frontier" && { pass=$((pass+1)); echo "PASS export-git-frontier-file"; } || { fail=$((fail+1)); echo "FAIL export-git-frontier-file"; }
-[ -f "$T/edge_repo/lakefile.toml" ] && [ "$(grep -c '^\[\[lean_lib\]\]$' "$T/edge_repo/lakefile.toml")" -eq 3 ] && { pass=$((pass+1)); echo "PASS export-git-derived-lakefile"; } || { fail=$((fail+1)); echo "FAIL export-git-derived-lakefile"; }
+[ -f "$T/edge_repo/proofs/evid.manifest" ] && [ ! -e "$T/edge_repo/lakefile.toml" ] && [ "$(grep -c '^\[\[evp_module\]\]$' "$T/edge_repo/proofs/evid.manifest")" -eq 3 ] && { pass=$((pass+1)); echo "PASS export-git-derived-evid-manifest-no-lakefile"; } || { fail=$((fail+1)); echo "FAIL export-git-derived-evid-manifest-no-lakefile"; }
+check export-git-manifest-check 0 run_z derive-evp-manifest bazinga "$T/edge_repo/proofs" --check "$T/edge_repo/proofs/evid.manifest"
 git -C "$T/edge_repo" fsck --connectivity-only >/dev/null 2>&1 && { pass=$((pass+1)); echo "PASS export-git-fsck-clean"; } || { fail=$((fail+1)); echo "FAIL export-git-fsck-clean"; }
 
 printf '\x01' | dd of="$T/store/zinga.seg" bs=1 seek=152 count=1 conv=notrunc 2>/dev/null
 check neg-export-tampered-store 24 run_z export-git "$T/store" "$T/edge_repo"
 
-# 18. Optional Lean 4 formal proof check
-LEAN_BIN="${LEAN:-$(command -v lean 2>/dev/null || echo "$HOME/.elan/bin/lean")}"
-if [ -x "$LEAN_BIN" ]; then
-  if timeout 120 "$LEAN_BIN" -DwarningAsError=true proofs/BazingaProtocolLaw.lean > "$T/lean.out" 2>&1 && ! grep -qE 'sorryAx|ofReduceBool' "$T/lean.out"; then
-    pass=$((pass + 1)); echo "PASS lean4-bazinga-protocol-law"
-  else
-    fail=$((fail + 1)); echo "FAIL lean4-bazinga-protocol-law: $(cat "$T/lean.out")"
-  fi
+# 18. Native OMEV02 .evp Verification, Adversarial Negative Controls, Manifest Audit & Clean-Room Check
+check verify-proofs-omev02 0 run_z verify-proofs "$EVIDENTIA_KERNEL" ./proofs/BazingaProtocolLaw.omev2 "$TRUSTED_ROOT"
+grep -q "OMEV02_KERNEL_V2_PASS profile=1 decls=479 slab_merkle_root=$TRUSTED_ROOT" "$T/out" && grep -q 'axiom_mask=0 declared_axioms=NONE' "$T/out" && { pass=$((pass+1)); echo "PASS verify-proofs-omev02-zero-axioms"; } || { fail=$((fail+1)); echo "FAIL verify-proofs-omev02-zero-axioms: $(cat "$T/out")"; }
+
+timeout 60 "$EVIDENTIA_STORE" goals ./proofs/BazingaProtocolLaw.omev2 > "$T/goals.txt" 2>"$T/goals.err"
+MANIFEST_RES=$(awk 'NR==FNR { if ($1=="goal") g[$2]=$3; next } FNR==1 { next } { split($0, f, "\t"); if (g[f[4]] == f[6] && f[6] != "") ok++; else bad++ } END { printf "ok=%d bad=%d", ok+0, bad+0 }' "$T/goals.txt" ./proofs/correspondence_manifest.tsv)
+[ "$MANIFEST_RES" = "ok=77 bad=0" ] && { pass=$((pass+1)); echo "PASS correspondence-manifest-77-of-77"; } || { fail=$((fail+1)); echo "FAIL correspondence-manifest-77-of-77: $MANIFEST_RES"; }
+
+# Adversarial negative controls (all fail-closed)
+check adv-author-spoof-nat 0 timeout 60 "$EVIDENTIA_STORE" author ./proofs/adversarial/spoof_nat.evp "$T/spoof_nat.omev2"
+check neg-adv-spoof-nat-kernel 75 timeout 60 "$EVIDENTIA_KERNEL" --verify-v2 "$T/spoof_nat.omev2" --no-axioms
+check neg-adv-inject-axiom-store 85 timeout 60 "$EVIDENTIA_STORE" author ./proofs/adversarial/inject_axiom.evp "$T/inject_axiom.omev2"
+check adv-author-wrong-prop 0 timeout 60 "$EVIDENTIA_STORE" author ./proofs/adversarial/wrong_prop.evp "$T/wrong_prop.omev2"
+check neg-adv-wrong-prop-kernel 76 timeout 60 "$EVIDENTIA_KERNEL" --verify-v2 "$T/wrong_prop.omev2" --no-axioms
+
+cp ./proofs/BazingaProtocolLaw.omev2 "$T/tamper_slab.omev2"
+printf '\xff' | dd of="$T/tamper_slab.omev2" bs=1 seek=200 count=1 conv=notrunc 2>/dev/null
+check neg-verify-proofs-tamper-1byte 74 run_z verify-proofs "$EVIDENTIA_KERNEL" "$T/tamper_slab.omev2" "$TRUSTED_ROOT"
+check neg-verify-proofs-wrong-root 74 run_z verify-proofs "$EVIDENTIA_KERNEL" ./proofs/BazingaProtocolLaw.omev2 0000000000000000000000000000000000000000000000000000000000000000
+check neg-verify-proofs-bad-hex 69 run_z verify-proofs "$EVIDENTIA_KERNEL" ./proofs/BazingaProtocolLaw.omev2 not_a_valid_64_char_hex_root
+
+# Clean-room PATH check: no lean/lake/elan on PATH, external_solvers_exec=0
+if env -i PATH=/usr/bin:/bin sh -c 'command -v lean >/dev/null 2>&1 || command -v lake >/dev/null 2>&1 || command -v elan >/dev/null 2>&1'; then
+  fail=$((fail+1)); echo "FAIL clean-room-no-lean-on-path"
+else
+  pass=$((pass+1)); echo "PASS clean-room-no-lean-on-path (external_solvers_exec=0)"
 fi
+check clean-room-verify-proofs 0 env -i PATH=/usr/bin:/bin sh -c 'if [ -n "$1" ]; then "$1" "$2" verify-proofs "$3" "$4" "$5"; else "$2" verify-proofs "$3" "$4" "$5"; fi' _ "$RUNNER_BIN" "$Z_BIN" "$EVIDENTIA_KERNEL" ./proofs/BazingaProtocolLaw.omev2 "$TRUSTED_ROOT"
+check clean-room-derive-manifest 0 env -i PATH=/usr/bin:/bin sh -c 'if [ -n "$1" ]; then "$1" "$2" derive-evp-manifest bazinga ./proofs --check ./proofs/evid.manifest; else "$2" derive-evp-manifest bazinga ./proofs --check ./proofs/evid.manifest; fi' _ "$RUNNER_BIN" "$Z_BIN"
 
 # 19. Confluent Proof Lattice (OMZA01), Constitutional Policy Membrane, Quarantine, Sync & Freeze
 check keygen-anon1 0 run_z keygen "$T/anon1.seed" "$T/anon1.pub"
@@ -403,7 +432,7 @@ LUDP=$((34000 + ($$ % 4000)))
 if [ -n "$RUNNER_BIN" ]; then "$RUNNER_BIN" "$Z_BIN" serve-udp "$T/lat_a" "$LUDP" 0 > "$T/lusrv.log" 2> "$T/lusrv.err" & else "$Z_BIN" serve-udp "$T/lat_a" "$LUDP" 0 > "$T/lusrv.log" 2> "$T/lusrv.err" & fi
 LUSRV_PID=$!
 BG_PIDS="$BG_PIDS $LUSRV_PID"
-sleep 0.2
+wait_listen udp "$LUDP"
 check lattice-sync-udp-ab 0 run_z lattice-sync-udp "$T/lat_b" 127.0.0.1 "$LUDP"
 BAD_PUSH_ATOM=$(python3 - "$LUDP" <<'PY'
 import socket, struct, sys
@@ -429,7 +458,7 @@ check lat-init-c 0 run_z init "$T/lat_c" "$T/hot.seed" "$T/cold.pub"
 if [ -n "$RUNNER_BIN" ]; then "$RUNNER_BIN" "$Z_BIN" serve "$T/lat_a" "$LTCP" 1 > "$T/ltsrv.log" 2> "$T/ltsrv.err" & else "$Z_BIN" serve "$T/lat_a" "$LTCP" 1 > "$T/ltsrv.log" 2> "$T/ltsrv.err" & fi
 LTSRV_PID=$!
 BG_PIDS="$BG_PIDS $LTSRV_PID"
-sleep 0.2
+wait_listen tcp "$LTCP"
 check lattice-sync-tcp-ca 0 run_z lattice-sync "$T/lat_c" 127.0.0.1 "$LTCP"
 wait "$LTSRV_PID" 2>/dev/null || true
 cmp -s "$T/lat_c/lattice.root" "$T/lat_a/lattice.root" && { pass=$((pass+1)); echo "PASS lattice-sync-tcp-confluent"; } || { fail=$((fail+1)); echo "FAIL lattice-sync-tcp-confluent"; }
@@ -574,7 +603,7 @@ check crumb-init-pull-udp 0 run_z crumb init "$T/crumb_pull_udp" "$T/hot.pub"
 if [ -n "$RUNNER_BIN" ]; then "$RUNNER_BIN" "$Z_BIN" serve-udp "$T/crumb_srv_udp" "$CUDP" 0 > "$T/cusrv.log" 2> "$T/cusrv.err" & else "$Z_BIN" serve-udp "$T/crumb_srv_udp" "$CUDP" 0 > "$T/cusrv.log" 2> "$T/cusrv.err" & fi
 CUSRV_PID=$!
 BG_PIDS="$BG_PIDS $CUSRV_PID"
-sleep 0.2
+wait_listen udp "$CUDP"
 
 check crumb-push-udp 0 run_z crumb push-udp "$T/crumb_store" 127.0.0.1 "$CUDP"
 grep -q 'OMZB01_PUSH_UDP_OK epoch=2' "$T/out" && { pass=$((pass+1)); echo "PASS crumb-push-udp-msg"; } || { fail=$((fail+1)); echo "FAIL crumb-push-udp-msg: $(cat "$T/out")"; }
@@ -628,7 +657,7 @@ check crumb-init-pull-tcp 0 run_z crumb init "$T/crumb_pull_tcp" "$T/hot.pub"
 if [ -n "$RUNNER_BIN" ]; then "$RUNNER_BIN" "$Z_BIN" serve "$T/crumb_srv_tcp" "$CTCP" 2 > "$T/ctsrv.log" 2> "$T/ctsrv.err" & else "$Z_BIN" serve "$T/crumb_srv_tcp" "$CTCP" 2 > "$T/ctsrv.log" 2> "$T/ctsrv.err" & fi
 CTSRV_PID=$!
 BG_PIDS="$BG_PIDS $CTSRV_PID"
-sleep 0.2
+wait_listen tcp "$CTCP"
 
 check crumb-push-tcp 0 run_z crumb push-tcp "$T/crumb_store" 127.0.0.1 "$CTCP"
 grep -q 'OMZB01_PUSH_TCP_OK epoch=2' "$T/out" && { pass=$((pass+1)); echo "PASS crumb-push-tcp-msg"; } || { fail=$((fail+1)); echo "FAIL crumb-push-tcp-msg: $(cat "$T/out")"; }

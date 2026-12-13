@@ -1,0 +1,12 @@
+format = "OMEV02-MANIFEST-V1"
+repo = "bazinga"
+evidentia_kernel_commit = "61ed15d6327b"
+evidentia_max_axioms = 0
+module_count = 1
+
+[[evp_module]]
+name = "BazingaProtocolLaw"
+file = "BazingaProtocolLaw.evp"
+sha256 = "e14dabf175aa2a13eebcefbbb222bbc55d77e3ca3643bb17b4d488eebfe3842d"
+
+body_sha256 = "b763dbc275af40311723bf6011a614d424cc8d8103277b9ee14dad0691477e7d"
