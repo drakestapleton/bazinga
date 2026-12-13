@@ -26,6 +26,7 @@ text zg_c_rsi_export "rsi-export"
 text zg_c_has_gene "has-gene"
 text zg_c_craft_omqt "craft-omqt"
 text zg_c_craft_omqt_f "craft-omqt-funnel"
+text zg_c_crumb "crumb"
 
 fn zg_cmd_eq a view uchar * n ulong b view uchar * to bool
 if ne n len b
@@ -131,6 +132,9 @@ ret zg_cmd_craft_omqt 0
 end
 if zg_cmd_eq cmd uc zg_c_craft_omqt_f
 ret zg_cmd_craft_omqt 1
+end
+if zg_cmd_eq cmd uc zg_c_crumb
+ret zb_cmd_crumb
 end
 zg_err zg_e_usage
 ret 60

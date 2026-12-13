@@ -714,3 +714,129 @@ nw = send int rfd zg_upkt 0 n 16384
 xc3 = fclose int rfd
 ret eq nw long n
 end
+
+note --- OMZB01 environment, seek, existence, pid, and loopback probe primitives ---
+fn zp_env_match eb view uchar 4096 rn ulong name view uchar * to bool
+nl = len name
+if le rn nl
+ret false
+end
+for j ulong nl bound 256
+if ge j 4096
+ret false
+end
+if ne get eb j get name j
+ret false
+end
+end
+if ge nl 4096
+ret false
+end
+ret eq get eb nl 61
+end
+
+fn zp_env_copy eb view uchar 4096 voff ulong ur ulong dst edit uchar * cap ulong to long
+cn = sub ur voff
+if gt cn cap
+cn = cap
+end
+for k ulong cn bound 4096
+sidx = add voff k
+if lt sidx 4096
+put dst k get eb sidx
+end
+end
+ret long cn
+end
+
+fn zp_getenv name view uchar * dst edit uchar * cap ulong to long
+eb = new uchar 4096 0
+ec = envcnt
+if le ec 0
+ret -1
+end
+uec = bitcast ulong ec
+if gt uec 2048
+uec = 2048
+end
+voff = add len name 1
+for i ulong uec bound 2048
+r = envread i eb 0 4095
+if gt r 0
+ur = bitcast ulong r
+if zp_env_match eb ur name
+ret zp_env_copy eb voff ur dst cap
+end
+end
+end
+ret -1
+end
+
+fn zp_exists_p2 to bool
+plen = get zg_p2l 0
+if eq plen 0
+ret false
+end
+r = faccess zg_p2 0 plen 0
+ret eq r 0
+end
+
+fn zp_seek fd int off long whence int to long
+ret fseek fd off whence
+end
+
+fn zp_getpid to long
+ret getpid
+end
+
+fn zp_getppid to long
+ret getppid
+end
+
+fn zp_probe_wait_linux fd int timeout_ms ulong to bool
+sa2 = new uchar 16 0
+tns = mul timeout_ms 1000000
+wr = waitio fd 4 long tns
+if le wr 0
+ret false
+end
+if ne and bitcast ulong wr 24 0
+ret false
+end
+pr = peername fd sa2 0 16
+ret ge pr 0
+end
+
+fn zp_probe_loopback port ulong timeout_ms ulong to bool
+sa = new uchar 16 0
+if eq port 0
+ret false
+end
+if gt port 65535
+ret false
+end
+fd = socknew 2 526337 0
+if lt fd 0
+ret false
+end
+put sa 0 2
+put sa 2 uchar and shr port 8 255
+put sa 3 uchar and port 255
+put sa 4 127
+put sa 7 1
+cr = connect int fd sa 0 16
+ok = false
+if eq cr 0
+ok = true
+else
+if eq cr -115
+ok = zp_probe_wait_linux int fd timeout_ms
+else
+if eq cr -4
+ok = zp_probe_wait_linux int fd timeout_ms
+end
+end
+end
+fc = fclose int fd
+ret ok
+end

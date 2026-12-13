@@ -499,5 +499,144 @@ grep -q 'proven=5 refusals=3' "$T/out" && { pass=$((pass+1)); echo "PASS rsi-sta
 check rsi-export 0 run_z rsi-export "$T/lat_c" "$T/rsi.tsv"
 [ "$(wc -l < "$T/rsi.tsv")" -eq 8 ] && { pass=$((pass+1)); echo "PASS rsi-export-rows-8"; } || { fail=$((fail+1)); echo "FAIL rsi-export-rows-8: $(wc -l < "$T/rsi.tsv")"; }
 
+# 20. OMZB01 Ed25519-Signed Breadcrumb Frontier Lane (positive + 5 negative controls)
+check crumb-init 0 run_z crumb init "$T/crumb_store" "$T/hot.pub"
+grep -q 'OMZB01_INIT_OK pub=' "$T/out" && { pass=$((pass+1)); echo "PASS crumb-init-msg"; } || { fail=$((fail+1)); echo "FAIL crumb-init-msg: $(cat "$T/out")"; }
+
+# Create a >70 KiB temp beliefs file to verify streaming FNV-1a 64-bit (zero 64 KiB cap)
+{ echo "# CORE_BELIEFS streaming test"; yes "Pure seeded OM-2 deterministic streaming belief payload line for >64KiB verification" | head -n 900; } > "$T/big_beliefs.md"
+printf '2026-12-13T15:00:00Z test-board: omzb01 milestone 1 gate\n' > "$T/test_board.md"
+printf '| 2026-12-13 | NEW | DISC-20261213-999 | bazinga | sha | cmd | OMZB01 Signed Breadcrumb Gate |\n' > "$T/test_disc.md"
+
+check crumb-emit-ep1 0 env OMEGA_PULSE_BELIEFS="$T/big_beliefs.md" OMEGA_PULSE_BOARD="$T/test_board.md" OMEGA_PULSE_DISCOVERY="$T/test_disc.md" \
+  sh -c 'if [ -n "$1" ]; then "$1" "$2" crumb emit "$3" "$4"; else "$2" crumb emit "$3" "$4"; fi' _ "$RUNNER_BIN" "$Z_BIN" "$T/crumb_store" "$T/hot.seed"
+grep -q 'OMZB01_EMIT_OK epoch=1 belief_hash=0x' "$T/out" && { pass=$((pass+1)); echo "PASS crumb-emit-ep1-msg"; } || { fail=$((fail+1)); echo "FAIL crumb-emit-ep1-msg: $(cat "$T/out")"; }
+cp "$T/crumb_store/crumb.omzb" "$T/ep1.omzb"
+BH_EP1=$(sed -n 's/.*belief_hash=0x\([0-9a-f]\{16\}\).*/\1/p' "$T/out")
+
+# Emit epoch 2 (monotonic increment)
+check crumb-emit-ep2 0 env OMEGA_PULSE_BELIEFS="$T/big_beliefs.md" OMEGA_PULSE_BOARD="$T/test_board.md" OMEGA_PULSE_DISCOVERY="$T/test_disc.md" \
+  sh -c 'if [ -n "$1" ]; then "$1" "$2" crumb emit "$3" "$4"; else "$2" crumb emit "$3" "$4"; fi' _ "$RUNNER_BIN" "$Z_BIN" "$T/crumb_store" "$T/hot.seed"
+grep -q 'OMZB01_EMIT_OK epoch=2 belief_hash=0x' "$T/out" && { pass=$((pass+1)); echo "PASS crumb-emit-ep2-msg"; } || { fail=$((fail+1)); echo "FAIL crumb-emit-ep2-msg: $(cat "$T/out")"; }
+BH_EP2=$(sed -n 's/.*belief_hash=0x\([0-9a-f]\{16\}\).*/\1/p' "$T/out")
+[ -n "$BH_EP1" ] && [ "$BH_EP1" = "$BH_EP2" ] && { pass=$((pass+1)); echo "PASS crumb-streaming-belief-hash-stable ($BH_EP2)"; } || { fail=$((fail+1)); echo "FAIL crumb-streaming-belief-hash-stable: ep1=$BH_EP1 ep2=$BH_EP2"; }
+
+# Verify valid OMZB01 capsule
+check crumb-verify-ok 0 run_z crumb verify "$T/crumb_store"
+grep -q "OMZB01_VERIFY_OK epoch=2 belief_hash=0x$BH_EP2" "$T/out" && { pass=$((pass+1)); echo "PASS crumb-verify-ok-msg"; } || { fail=$((fail+1)); echo "FAIL crumb-verify-ok-msg: $(cat "$T/out")"; }
+
+# Pulse modes: --raw, --claude-hook, --codex-hook, --agy-hook (Turn 1 emit + Turn 2 0 B dedupe), missing-store safe hook
+check crumb-pulse-raw 0 run_z crumb pulse "$T/crumb_store" --raw
+grep -q '^\[OMEGA BREADCRUMBS\]$' "$T/out" && grep -q "BELIEFS: belief_hash=0x$BH_EP2" "$T/out" && { pass=$((pass+1)); echo "PASS crumb-pulse-raw-content"; } || { fail=$((fail+1)); echo "FAIL crumb-pulse-raw-content: $(cat "$T/out")"; }
+
+check crumb-pulse-claude 0 sh -c 'printf "{}" | if [ -n "$1" ]; then "$1" "$2" crumb pulse "$3" --claude-hook; else "$2" crumb pulse "$3" --claude-hook; fi' _ "$RUNNER_BIN" "$Z_BIN" "$T/crumb_store"
+jq -e '.hookSpecificOutput.hookEventName == "SessionStart" and (.hookSpecificOutput.additionalContext | contains("[OMEGA BREADCRUMBS]"))' "$T/out" >/dev/null 2>&1 && { pass=$((pass+1)); echo "PASS crumb-pulse-claude-jq"; } || { fail=$((fail+1)); echo "FAIL crumb-pulse-claude-jq: $(cat "$T/out")"; }
+
+check crumb-pulse-codex 0 sh -c 'printf "{}" | if [ -n "$1" ]; then "$1" "$2" crumb pulse "$3" --codex-hook; else "$2" crumb pulse "$3" --codex-hook; fi' _ "$RUNNER_BIN" "$Z_BIN" "$T/crumb_store"
+jq -e '.hookSpecificOutput.hookEventName == "SessionStart" and (.hookSpecificOutput.additionalContext | contains("[OMEGA BREADCRUMBS]"))' "$T/out" >/dev/null 2>&1 && { pass=$((pass+1)); echo "PASS crumb-pulse-codex-jq"; } || { fail=$((fail+1)); echo "FAIL crumb-pulse-codex-jq: $(cat "$T/out")"; }
+
+check crumb-pulse-agy-t1 0 env OMEGA_PULSE_STATE_DIR="$T/agy_state" sh -c 'printf "{\"conversationId\":\"conv-omzb-1\"}" | if [ -n "$1" ]; then "$1" "$2" crumb pulse "$3" --agy-hook; else "$2" crumb pulse "$3" --agy-hook; fi' _ "$RUNNER_BIN" "$Z_BIN" "$T/crumb_store"
+jq -e '.injectSteps[0].systemMessage.systemMessage | contains("[OMEGA BREADCRUMBS]")' "$T/out" >/dev/null 2>&1 && { pass=$((pass+1)); echo "PASS crumb-pulse-agy-turn1-jq"; } || { fail=$((fail+1)); echo "FAIL crumb-pulse-agy-turn1-jq: $(cat "$T/out")"; }
+
+check crumb-pulse-agy-t2 0 env OMEGA_PULSE_STATE_DIR="$T/agy_state" sh -c 'printf "{\"conversationId\":\"conv-omzb-1\"}" | if [ -n "$1" ]; then "$1" "$2" crumb pulse "$3" --agy-hook; else "$2" crumb pulse "$3" --agy-hook; fi' _ "$RUNNER_BIN" "$Z_BIN" "$T/crumb_store"
+[ ! -s "$T/out" ] && { pass=$((pass+1)); echo "PASS crumb-pulse-agy-turn2-0B-dedupe"; } || { fail=$((fail+1)); echo "FAIL crumb-pulse-agy-turn2-0B-dedupe: $(wc -c < "$T/out") bytes"; }
+
+check crumb-pulse-missing-hook 0 sh -c 'printf "{}" | if [ -n "$1" ]; then "$1" "$2" crumb pulse "$3" --claude-hook; else "$2" crumb pulse "$3" --claude-hook; fi' _ "$RUNNER_BIN" "$Z_BIN" "$T/no_such_crumb_store"
+jq -e '.hookSpecificOutput.additionalContext | contains("UNAVAILABLE")' "$T/out" >/dev/null 2>&1 && { pass=$((pass+1)); echo "PASS crumb-pulse-missing-hook-safe"; } || { fail=$((fail+1)); echo "FAIL crumb-pulse-missing-hook-safe: $(cat "$T/out")"; }
+
+# Stamp & Audit (clean + drift hash + drift legacy)
+check crumb-stamp 0 run_z crumb stamp "$T/crumb_store"
+grep -q "^\[BREADCRUMB belief_hash=0x$BH_EP2 " "$T/out" && { pass=$((pass+1)); echo "PASS crumb-stamp-format"; } || { fail=$((fail+1)); echo "FAIL crumb-stamp-format: $(cat "$T/out")"; }
+
+cp "$T/out" "$T/clean_doc.md"
+check crumb-audit-clean 0 run_z crumb audit "$T/crumb_store" "$T/clean_doc.md"
+grep -q "BELIEF_AUDIT_CLEAN .*belief_hash=0x$BH_EP2" "$T/out" && { pass=$((pass+1)); echo "PASS crumb-audit-clean-msg"; } || { fail=$((fail+1)); echo "FAIL crumb-audit-clean-msg: $(cat "$T/out")"; }
+
+printf '[BREADCRUMB belief_hash=0xdeadbeef00000000 path=x]\n' > "$T/drift_hash.md"
+check neg-crumb-audit-drift-hash 75 run_z crumb audit "$T/crumb_store" "$T/drift_hash.md"
+grep -q "BELIEF_AUDIT_DRIFT_HASH .*expected=0x$BH_EP2 found=0xdeadbeef00000000" "$T/out" && { pass=$((pass+1)); echo "PASS neg-crumb-audit-drift-hash-msg"; } || { fail=$((fail+1)); echo "FAIL neg-crumb-audit-drift-hash-msg: $(cat "$T/out")"; }
+
+printf 'Old policy note: Radicle is canonical for everything.\n' > "$T/drift_legacy.md"
+check neg-crumb-audit-drift-legacy 75 run_z crumb audit "$T/crumb_store" "$T/drift_legacy.md"
+grep -q 'BELIEF_AUDIT_DRIFT_LEGACY .*hits=1' "$T/out" && { pass=$((pass+1)); echo "PASS neg-crumb-audit-drift-legacy-msg"; } || { fail=$((fail+1)); echo "FAIL neg-crumb-audit-drift-legacy-msg: $(cat "$T/out")"; }
+
+# Probe closed port -> DOWN
+check neg-crumb-probe-closed 0 run_z crumb probe-port 19999
+grep -q '^127\.0\.0\.1:19999 DOWN$' "$T/out" && { pass=$((pass+1)); echo "PASS neg-crumb-probe-port-19999-down"; } || { fail=$((fail+1)); echo "FAIL neg-crumb-probe-port-19999-down: $(cat "$T/out")"; }
+
+# UDP push-udp + pull-udp + offline fallback + 3 cryptographic/replay UDP negative controls
+CUDP=$((42000 + ($$ % 4000)))
+CREP=$((CUDP + 1))
+CTCP=$((CUDP + 2))
+check crumb-init-srv-udp 0 run_z crumb init "$T/crumb_srv_udp" "$T/hot.pub"
+check crumb-init-pull-udp 0 run_z crumb init "$T/crumb_pull_udp" "$T/hot.pub"
+
+if [ -n "$RUNNER_BIN" ]; then "$RUNNER_BIN" "$Z_BIN" serve-udp "$T/crumb_srv_udp" "$CUDP" 0 > "$T/cusrv.log" 2> "$T/cusrv.err" & else "$Z_BIN" serve-udp "$T/crumb_srv_udp" "$CUDP" 0 > "$T/cusrv.log" 2> "$T/cusrv.err" & fi
+CUSRV_PID=$!
+BG_PIDS="$BG_PIDS $CUSRV_PID"
+sleep 0.2
+
+check crumb-push-udp 0 run_z crumb push-udp "$T/crumb_store" 127.0.0.1 "$CUDP"
+grep -q 'OMZB01_PUSH_UDP_OK epoch=2' "$T/out" && { pass=$((pass+1)); echo "PASS crumb-push-udp-msg"; } || { fail=$((fail+1)); echo "FAIL crumb-push-udp-msg: $(cat "$T/out")"; }
+cmp -s "$T/crumb_store/crumb.omzb" "$T/crumb_srv_udp/crumb.omzb" && { pass=$((pass+1)); echo "PASS crumb-push-udp-bit-exact"; } || { fail=$((fail+1)); echo "FAIL crumb-push-udp-bit-exact"; }
+
+check crumb-pull-udp 0 run_z crumb pull-udp "$T/crumb_pull_udp" 127.0.0.1 "$CUDP"
+grep -q 'OMZB01_PULL_UDP_OK epoch=2' "$T/out" && { pass=$((pass+1)); echo "PASS crumb-pull-udp-msg"; } || { fail=$((fail+1)); echo "FAIL crumb-pull-udp-msg: $(cat "$T/out")"; }
+cmp -s "$T/crumb_store/crumb.omzb" "$T/crumb_pull_udp/crumb.omzb" && { pass=$((pass+1)); echo "PASS crumb-pull-udp-bit-exact"; } || { fail=$((fail+1)); echo "FAIL crumb-pull-udp-bit-exact"; }
+
+# Offline fallback: --pull-udp against unreachable port 19999 returns local verified breadcrumb cleanly (rc=0)
+check crumb-pulse-offline-fallback 0 run_z crumb pulse "$T/crumb_pull_udp" --raw --pull-udp 127.0.0.1 19999
+grep -q "BELIEFS: belief_hash=0x$BH_EP2" "$T/out" && { pass=$((pass+1)); echo "PASS crumb-pulse-offline-fallback-cached"; } || { fail=$((fail+1)); echo "FAIL crumb-pulse-offline-fallback-cached: $(cat "$T/out")"; }
+
+# Negative control 1: 1-byte flip in payload -> verify refuses (rc=73), raw UDP PUSH_CRUMB refuses (0xfe=254), server unchanged
+cp "$T/crumb_store/crumb.omzb" "$T/tamper_pay.omzb"
+printf '\xff' | dd of="$T/tamper_pay.omzb" bs=1 seek=160 count=1 conv=notrunc 2>/dev/null
+check neg-crumb-tamper-1byte-verify 73 run_z crumb verify "$T/crumb_store" "$T/tamper_pay.omzb"
+
+cp "$T/crumb_srv_udp/crumb.omzb" "$T/srv_before_neg.omzb"
+P_HI=$(( (CREP / 256) % 256 ))
+P_LO=$(( CREP % 256 ))
+printf "OMZGU1\013\000\125\000\000\000\177\000\000\001\\$(printf '%03o' "$P_HI")\\$(printf '%03o' "$P_LO")\000\000" > "$T/raw_tamper_udp.bin"
+cat "$T/tamper_pay.omzb" >> "$T/raw_tamper_udp.bin"
+TAMPER_UDP_REP=$(timeout 3 socat -t 1 -T 1 - UDP4:127.0.0.1:"$CUDP",sourceport="$CREP",reuseaddr < "$T/raw_tamper_udp.bin" 2>/dev/null | dd bs=1 skip=6 count=1 2>/dev/null | od -An -tx1 | tr -d ' \n')
+[ "$TAMPER_UDP_REP" = "fe" ] && { pass=$((pass+1)); echo "PASS neg-crumb-udp-tamper-1byte-254 (reply=0xfe)"; } || { fail=$((fail+1)); echo "FAIL neg-crumb-udp-tamper-1byte-254: '$TAMPER_UDP_REP'"; }
+cmp -s "$T/srv_before_neg.omzb" "$T/crumb_srv_udp/crumb.omzb" && { pass=$((pass+1)); echo "PASS neg-crumb-udp-tamper-srv-unchanged"; } || { fail=$((fail+1)); echo "FAIL neg-crumb-udp-tamper-srv-unchanged"; }
+
+# Negative control 2: Forged OMZB01 signed by DIFFERENT Ed25519 key (valid SHA-256, higher epoch=3, wrong key!)
+check crumb-init-evil 0 run_z crumb init "$T/evil_store" "$T/cold.pub"
+for _i in 1 2 3; do
+  env OMEGA_PULSE_BELIEFS="$T/big_beliefs.md" OMEGA_PULSE_BOARD="$T/test_board.md" OMEGA_PULSE_DISCOVERY="$T/test_disc.md" \
+    sh -c 'if [ -n "$1" ]; then "$1" "$2" crumb emit "$3" "$4"; else "$2" crumb emit "$3" "$4"; fi' _ "$RUNNER_BIN" "$Z_BIN" "$T/evil_store" "$T/cold.seed" >/dev/null 2>&1
+done
+check neg-crumb-forged-key-verify 74 run_z crumb verify "$T/crumb_store" "$T/evil_store/crumb.omzb"
+check neg-crumb-forged-key-push-udp 51 run_z crumb push-udp "$T/evil_store" 127.0.0.1 "$CUDP"
+cmp -s "$T/srv_before_neg.omzb" "$T/crumb_srv_udp/crumb.omzb" && { pass=$((pass+1)); echo "PASS neg-crumb-forged-key-srv-unchanged"; } || { fail=$((fail+1)); echo "FAIL neg-crumb-forged-key-srv-unchanged"; }
+
+# Negative control 3: Stale epoch_seq replay (valid HOT_ROOT sig epoch=1 pushed after epoch=2) -> refused (254), server keeps epoch=2
+check crumb-init-stale 0 run_z crumb init "$T/stale_store" "$T/hot.pub"
+cp "$T/ep1.omzb" "$T/stale_store/crumb.omzb"
+check crumb-verify-stale-ep1 0 run_z crumb verify "$T/stale_store"
+check neg-crumb-stale-replay-push-udp 51 run_z crumb push-udp "$T/stale_store" 127.0.0.1 "$CUDP"
+cmp -s "$T/srv_before_neg.omzb" "$T/crumb_srv_udp/crumb.omzb" && { pass=$((pass+1)); echo "PASS neg-crumb-stale-replay-srv-keeps-ep2"; } || { fail=$((fail+1)); echo "FAIL neg-crumb-stale-replay-srv-keeps-ep2"; }
+
+kill "$CUSRV_PID" 2>/dev/null || true
+wait "$CUSRV_PID" 2>/dev/null || true
+
+# TCP push-tcp + pull-tcp over loopback serve (bit-exact match)
+check crumb-init-srv-tcp 0 run_z crumb init "$T/crumb_srv_tcp" "$T/hot.pub"
+check crumb-init-pull-tcp 0 run_z crumb init "$T/crumb_pull_tcp" "$T/hot.pub"
+if [ -n "$RUNNER_BIN" ]; then "$RUNNER_BIN" "$Z_BIN" serve "$T/crumb_srv_tcp" "$CTCP" 2 > "$T/ctsrv.log" 2> "$T/ctsrv.err" & else "$Z_BIN" serve "$T/crumb_srv_tcp" "$CTCP" 2 > "$T/ctsrv.log" 2> "$T/ctsrv.err" & fi
+CTSRV_PID=$!
+BG_PIDS="$BG_PIDS $CTSRV_PID"
+sleep 0.2
+
+check crumb-push-tcp 0 run_z crumb push-tcp "$T/crumb_store" 127.0.0.1 "$CTCP"
+grep -q 'OMZB01_PUSH_TCP_OK epoch=2' "$T/out" && { pass=$((pass+1)); echo "PASS crumb-push-tcp-msg"; } || { fail=$((fail+1)); echo "FAIL crumb-push-tcp-msg: $(cat "$T/out")"; }
+check crumb-pull-tcp 0 run_z crumb pull-tcp "$T/crumb_pull_tcp" 127.0.0.1 "$CTCP"
+grep -q 'OMZB01_PULL_TCP_OK epoch=2' "$T/out" && { pass=$((pass+1)); echo "PASS crumb-pull-tcp-msg"; } || { fail=$((fail+1)); echo "FAIL crumb-pull-tcp-msg: $(cat "$T/out")"; }
+wait "$CTSRV_PID" 2>/dev/null || true
+cmp -s "$T/crumb_store/crumb.omzb" "$T/crumb_srv_tcp/crumb.omzb" && { pass=$((pass+1)); echo "PASS crumb-push-tcp-bit-exact"; } || { fail=$((fail+1)); echo "FAIL crumb-push-tcp-bit-exact"; }
+cmp -s "$T/crumb_store/crumb.omzb" "$T/crumb_pull_tcp/crumb.omzb" && { pass=$((pass+1)); echo "PASS crumb-pull-tcp-bit-exact"; } || { fail=$((fail+1)); echo "FAIL crumb-pull-tcp-bit-exact"; }
+
 echo "BAZINGA_GATE pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

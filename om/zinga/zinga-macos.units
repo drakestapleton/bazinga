@@ -9,6 +9,7 @@ zinga/zinga_store.om
 zinga/zinga_lattice.om
 zinga/zinga_merge.om
 zinga/zinga_derive.om
+zinga/zinga_crumb.om
 zinga/zinga_net.om
 zinga/zinga_udp.om
 zinga/zinga_export.om

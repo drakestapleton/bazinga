@@ -416,6 +416,59 @@ end
 zg_send_reply1 fd 137
 end
 
+fn zg_srv_get_crumb fd int to void
+cn = zb_load_store_crumb
+if lt cn 145
+zg_send_reply1 fd 255
+ret
+end
+clen = ulong cn
+put zg_whdr 0 138
+zg_wput64 1 clen
+if not zg_send_whdr fd 9
+ret
+end
+for k ulong clen bound 1120
+if lt k 1120
+put zg_wchunk k get zb_pkt k
+end
+end
+ok = zg_send_wchunk fd clen
+end
+
+fn zg_srv_push_crumb fd int to void
+clen = zg_wget64 7
+if lt clen 145
+zg_send_reply1 fd 254
+ret
+end
+if gt clen 1088
+zg_send_reply1 fd 254
+ret
+end
+off = ulong 0
+while lt off clen bound 1120
+nr = zp_recv_wchunk fd sub clen off
+if le nr 0
+zg_send_reply1 fd 254
+ret
+end
+got = ulong nr
+for j ulong got bound 1120
+didx = add off j
+if lt didx 1120
+put zb_pkt didx get zg_wchunk j
+end
+end
+off = add off got
+end
+if not zb_accept_incoming_crumb clen
+zg_send_reply1 fd 254
+ret
+end
+zg_send_reply1 fd 139
+end
+
 fn zg_srv_dispatch fd int op uchar to bool
 if eq op 1
 zg_srv_get_head fd
@@ -467,6 +520,18 @@ ret true
 end
 if eq op 9
 zg_srv_push_atom fd
+ret true
+end
+if eq op 10
+zg_srv_get_crumb fd
+ret true
+end
+if eq op 11
+if not zg_recv_whdr fd 8
+ret false
+end
+zg_srv_shift_rem 8
+zg_srv_push_crumb fd
 ret true
 end
 zg_send_reply1 fd 254

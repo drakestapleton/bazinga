@@ -456,6 +456,48 @@ end
 ret 137
 end
 
+fn zg_usrv_get_crumb lfd int srv_port ulong req_id ulong to void
+rip = new uchar 4 0
+for j ulong 4
+put rip j get zg_upkt add 12 j
+end
+rp = or shl ulong get zg_upkt 16 8 ulong get zg_upkt 17
+cn = zb_load_store_crumb
+if lt cn 145
+zg_up_put_rep 255 req_id
+ok0 = zp_udp_reply lfd srv_port rip rp 12
+ret
+end
+clen = ulong cn
+zg_up_put_rep 138 req_id
+zg_up_put32 12 clen
+for k ulong clen bound 1120
+if lt k 1120
+put zg_upkt add 16 k get zb_pkt k
+end
+end
+ok1 = zp_udp_reply lfd srv_port rip rp add 16 clen
+end
+
+fn zg_usrv_push_crumb rlen ulong to uchar
+if lt rlen 165
+ret 254
+end
+if gt rlen 1108
+ret 254
+end
+clen = sub rlen 20
+for k ulong clen bound 1120
+if lt k 1120
+put zb_pkt k get zg_upkt add 20 k
+end
+end
+if zb_accept_incoming_crumb clen
+ret 139
+end
+ret 254
+end
+
 fn zg_usrv_handle lfd int srv_port ulong rlen ulong to ulong
 rip = new uchar 4 0
 if zg_up_is_wake
@@ -516,6 +558,15 @@ end
 if eq op 9
 st4 = zg_usrv_push_atom rlen
 zg_usrv_send_code lfd srv_port req_id st4
+ret 1
+end
+if eq op 10
+zg_usrv_get_crumb lfd srv_port req_id
+ret 1
+end
+if eq op 11
+st5 = zg_usrv_push_crumb rlen
+zg_usrv_send_code lfd srv_port req_id st5
 ret 1
 end
 zg_usrv_send_code lfd srv_port req_id 254

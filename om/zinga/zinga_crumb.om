@@ -1,0 +1,2990 @@
+note zinga_crumb.om: Pure-OM-2 OMZB01 Ed25519-Signed Breadcrumb Frontier engine.
+note Deterministic streaming FNV-1a 64-bit, SHA-256, monotonic epoch_seq, and Ed25519 HOT_ROOT signatures.
+
+const ZB_FNV_PRIME ulong 1099511628211
+const ZB_HDR_SZ ulong 144
+const ZB_MAX_PAY ulong 944
+const ZB_MAX_PKT ulong 1088
+const ZB_FBUF_CAP ulong 65536
+const ZB_JOUT_CAP ulong 8192
+const ZB_REQ_CAP ulong 8192
+const ZB_STDIN_CAP ulong 16384
+const ZB_PATH_CAP ulong 512
+
+text zb_c_init "init"
+text zb_c_emit "emit"
+text zb_c_verify "verify"
+text zb_c_pulse "pulse"
+text zb_c_audit "audit"
+text zb_c_stamp "stamp"
+text zb_c_probe "probe-port"
+text zb_c_sync "sync-cortex"
+text zb_c_push_u "push-udp"
+text zb_c_pull_u "pull-udp"
+text zb_c_push_t "push-tcp"
+text zb_c_pull_t "pull-tcp"
+
+text zb_f_raw "--raw"
+text zb_f_claude "--claude-hook"
+text zb_f_codex "--codex-hook"
+text zb_f_agy "--agy-hook"
+text zb_f_pullu "--pull-udp"
+
+text zb_t_pub "/crumb_root.pub"
+text zb_t_pubtmp "/crumb_root.pub.tmp"
+text zb_t_omzb "/crumb.omzb"
+text zb_t_omzbtmp "/crumb.omzb.tmp"
+
+text zb_e_usage "usage: zinga crumb init|emit|verify|pulse|audit|stamp|probe-port|sync-cortex|push-udp|pull-udp|push-tcp|pull-tcp ..."
+text zb_e_corrupt "REFUSED: OMZB01 capsule missing, malformed, or SHA-256 mismatch"
+text zb_e_sig "REFUSED: OMZB01 Ed25519 signature verification failed against crumb_root.pub"
+text zb_e_net "REFUSED: OMZB01 network transfer failed or peer refused"
+
+text zb_m_init "OMZB01_INIT_OK pub="
+text zb_m_emit "OMZB01_EMIT_OK epoch="
+text zb_m_ver "OMZB01_VERIFY_OK epoch="
+text zb_m_bh " belief_hash=0x"
+text zb_m_rr " repo_root=0x"
+text zb_m_by " bytes="
+text zb_m_pushu "OMZB01_PUSH_UDP_OK epoch="
+text zb_m_pullu "OMZB01_PULL_UDP_OK epoch="
+text zb_m_pusht "OMZB01_PUSH_TCP_OK epoch="
+text zb_m_pullt "OMZB01_PULL_TCP_OK epoch="
+
+text zb_def_home "/home/drakestapleton"
+text zb_env_home "HOME"
+text zb_env_bel "OMEGA_PULSE_BELIEFS"
+text zb_env_brd "OMEGA_PULSE_BOARD"
+text zb_env_dsc "OMEGA_PULSE_DISCOVERY"
+text zb_env_sdr "OMEGA_PULSE_STATE_DIR"
+text zb_env_tok "CORTEX_TOKEN"
+
+text zb_t_hdr "[OMEGA BREADCRUMBS]\n"
+text zb_t_unav_p "[OMEGA BREADCRUMBS]\nSTATUS: UNAVAILABLE\n"
+text zb_t_bel_ok "BELIEFS: belief_hash=0x"
+text zb_t_bel_t1 " path=~/workspace/omega-harness/rules/CORE_BELIEFS.md space=cortex:core-beliefs"
+text zb_t_bel_t2 " superseded=github-ban,radicle-only,cuda++,mandatory-lean,py-c-scaffold\n"
+text zb_t_bel_miss "BELIEFS: UNAVAILABLE path=~/workspace/omega-harness/rules/CORE_BELIEFS.md space=cortex:core-beliefs\n"
+text zb_t_stamp_pre "[BREADCRUMB belief_hash=0x"
+text zb_t_stamp_suf " path=~/workspace/omega-harness/rules/CORE_BELIEFS.md space=cortex:core-beliefs]\n"
+
+text zb_t_repos_pre "REPOS: root=0x"
+text zb_t_bmask_pre " bare_mask=0x"
+text zb_t_sp_pre "SPACES: port_mask=0x"
+text zb_t_p_18140 " :18140(Mind4D/Artisan)="
+text zb_t_p_18140_t "[/api/artisan/surface]"
+text zb_t_p_18080 " :18080(Cortex)="
+text zb_t_p_18080_t "[spaces:core-beliefs,artisan,science-atlas]"
+text zb_t_p_18090 " :18090(Router35B)="
+text zb_t_p_18091 " :18091(q36-GPU)="
+text zb_t_boards_pre "BOARDS: board=\""
+text zb_t_boards_mid "\" disc="
+text zb_t_boards_end " paths=~/handoffs/{BOARD,DISCOVERY-BOARD}.md\n"
+
+text zb_t_at "@"
+text zb_t_nl "\n"
+text zb_t_space " "
+text zb_t_lp "("
+text zb_t_rp ")"
+text zb_t_dots ".."
+text zb_t_unavail "UNAVAILABLE"
+text zb_t_up "UP"
+text zb_t_down "DOWN"
+text zb_t_probe_pfx "127.0.0.1:"
+text zb_t_hex "0123456789abcdef"
+text zb_t_mval "1\n"
+
+text zb_t_git_pfx "/git/"
+text zb_t_git_sfx ".git/refs/heads/main"
+text zb_t_git_pack ".git/packed-refs"
+text zb_t_ws_pfx "/workspace/"
+text zb_t_slash "/"
+text zb_t_ref_main "refs/heads/main"
+text zb_t_bare_tag "[BARE:~/git/"
+text zb_t_bare_end ".git]"
+
+text zb_t_r_mv "omega-mv"
+text zb_t_r_loom "omega-loom"
+text zb_t_r_mind4d "omega-mind4d"
+text zb_t_r_cortex "cortex"
+text zb_t_r_verdant "omega-verdant"
+text zb_t_r_helix "omega-helix"
+text zb_t_r_droids "omega-droids"
+text zb_t_r_principia "omega-principia"
+text zb_t_r_harness "omega-harness"
+
+text zb_t_bel_rel "/workspace/omega-harness/rules/CORE_BELIEFS.md"
+text zb_t_brd_rel "/handoffs/BOARD.md"
+text zb_t_dsc_rel "/handoffs/DISCOVERY-BOARD.md"
+text zb_t_sdr_l1 "/.local"
+text zb_t_sdr_l2 "/.local/state"
+text zb_t_sdr_l3 "/.local/state/omega-live-pulse"
+text zb_t_seen_pfx "/seen_"
+text zb_t_ppid_pfx "ppid_"
+
+text zb_t_st_new "NEW"
+text zb_t_st_pub "PUBLISHED"
+
+text zb_t_ss_pre "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\""
+text zb_t_ss_suf "\"}}\n"
+text zb_t_agy_pre "{\"injectSteps\":[{\"systemMessage\":{\"systemMessage\":\""
+text zb_t_agy_suf "\"}}]}\n"
+
+text zb_t_k_cid1 "\"conversationId\""
+text zb_t_k_cid2 "\"conversation_id\""
+text zb_t_k_sid1 "\"sessionId\""
+text zb_t_k_sid2 "\"session_id\""
+
+text zb_t_pat_bh "belief_hash=0x"
+text zb_t_leg0 "Never push to a GitHub"
+text zb_t_leg1 "GitHub retired 2026-11-11"
+text zb_t_leg2 "Radicle is canonical"
+text zb_t_leg3 "CUDApp"
+text zb_t_leg4 "Source snapshot: 2026-11-07"
+text zb_t_leg5 "Interplane (Radicle"
+
+text zb_t_aud_clean "BELIEF_AUDIT_CLEAN "
+text zb_t_aud_bh " belief_hash=0x"
+text zb_t_aud_dh "BELIEF_AUDIT_DRIFT_HASH "
+text zb_t_aud_exp " expected=0x"
+text zb_t_aud_fnd " found=0x"
+text zb_t_aud_dl "BELIEF_AUDIT_DRIFT_LEGACY "
+text zb_t_aud_hits " hits="
+text zb_t_aud_err "BELIEF_AUDIT_ERR "
+text zb_t_err_nofile "unreadable_file\n"
+
+text zb_t_http_get1 "GET /api/cortex/get?id=core-beliefs:current&space=core-beliefs HTTP/1.1"
+text zb_t_http_host "Host: 127.0.0.1:18080"
+text zb_t_http_auth "Authorization: Bearer "
+text zb_t_http_conn "Connection: close"
+text zb_t_http_post1 "POST /api/cortex/write HTTP/1.1"
+text zb_t_http_ct "Content-Type: application/json"
+text zb_t_http_cl "Content-Length: "
+text zb_t_ctx_p1 "{\"kind\":\"entity\",\"value\":{\"id\":\"core-beliefs:current\",\"space\":\"core-beliefs\","
+text zb_t_ctx_p2 "\"entityType\":\"core_beliefs\",\"canonicalName\":\"Core Beliefs (Canonical)\",\"content\":\""
+text zb_t_ctx_mid "\",\"aliases\":[\"core-beliefs\",\"CORE_BELIEFS.md\"],\"metadata\":{\"belief_hash\":\"0x"
+text zb_t_ctx_suf "\",\"source\":\"omega-harness/rules/CORE_BELIEFS.md\",\"updated\":\"2026-12-13\"},\"confidence\":1.0}}"
+text zb_t_ctx_match "\"belief_hash\":\"0x"
+text zb_t_ctx_rec "\"recorded\":true"
+text zb_t_sync_idem "CORTEX_SYNC_IDEMPOTENT belief_hash=0x"
+text zb_t_sync_d0 " delta=+0\n"
+text zb_t_sync_wr "CORTEX_SYNC_WRITTEN belief_hash=0x"
+text zb_t_sync_d1 " delta=+1\n"
+text zb_t_sync_etok "CORTEX_SYNC_ERR missing_token\n"
+text zb_t_sync_ebel "CORTEX_SYNC_ERR missing_core_beliefs\n"
+text zb_t_sync_ehttp "CORTEX_SYNC_ERR http_write_failed\n"
+
+global zb_home uchar 256
+global zb_home_len ulong 1
+global zb_bel_path uchar 512
+global zb_bel_len ulong 1
+global zb_brd_path uchar 512
+global zb_brd_len ulong 1
+global zb_dsc_path uchar 512
+global zb_dsc_len ulong 1
+global zb_sdr_path uchar 512
+global zb_sdr_len ulong 1
+global zb_sdr_cust ulong 1
+global zb_ctok uchar 256
+global zb_ctok_len ulong 1
+
+global zb_sha uchar 16
+global zb_sha_ok ulong 1
+global zb_bel_ok ulong 1
+global zb_bel_hash ulong 1
+global zb_bhash uchar 16
+global zb_found_hash uchar 16
+
+global zb_rshas uchar 81
+global zb_rok ulong 9
+global zb_rbare ulong 9
+global zb_repo_root ulong 1
+global zb_bare_mask ulong 1
+global zb_pup ulong 4
+global zb_port_mask ulong 1
+
+global zb_fbuf uchar 65536
+global zb_fbuf_len ulong 1
+global zb_fbuf_sought ulong 1
+global zb_pay_len ulong 1
+
+global zb_stdin uchar 16384
+global zb_stdin_len ulong 1
+global zb_id uchar 128
+global zb_id_len ulong 1
+global zb_jout uchar 8192
+global zb_jout_len ulong 1
+global zb_req uchar 8192
+global zb_req_len ulong 1
+global zb_digs uchar 24
+global zb_need uchar 40
+global zb_need_len ulong 1
+global zb_aud_stamps ulong 1
+global zb_aud_hmis ulong 1
+global zb_aud_leg ulong 1
+global zb_arg_path uchar 512
+global zb_arg_plen ulong 1
+global zb_root_pk uchar 32
+global zb_pull_port ulong 1
+
+note --- FNV-1a 64-bit & little-endian codecs on zb_pkt ---
+fn zb_fnv_init to ulong
+hi = shl ulong 3421674724 ulong 32
+ret or hi ulong 2216829733
+end
+
+fn zb_fnv_byte h ulong b uchar to ulong
+x = xor h ulong b
+ret mul x ZB_FNV_PRIME
+end
+
+fn zb_pkt_put32 off ulong v ulong to void
+for i ulong 4
+idx = add off i
+if lt idx 1120
+put zb_pkt idx uchar and shr v mul i 8 255
+end
+end
+end
+
+fn zb_pkt_u32 off ulong to ulong
+r = ulong 0
+for i ulong 4
+idx = add off i
+if lt idx 1120
+b = shl ulong get zb_pkt idx mul i 8
+r = or r b
+end
+end
+ret r
+end
+
+fn zb_pkt_put64 off ulong v ulong to void
+for i ulong 8
+idx = add off i
+if lt idx 1120
+put zb_pkt idx uchar and shr v mul i 8 255
+end
+end
+end
+
+fn zb_pkt_u64 off ulong to ulong
+r = ulong 0
+for i ulong 8
+idx = add off i
+if lt idx 1120
+b = shl ulong get zb_pkt idx mul i 8
+r = or r b
+end
+end
+ret r
+end
+
+fn zb_write_hex64_bhash v ulong to void
+for i ulong 16
+sh = mul sub ulong 15 i ulong 4
+nib = and shr v sh ulong 15
+put zb_bhash i get zb_t_hex nib
+end
+end
+
+fn zb_ohex64 v ulong to void
+for i ulong 16
+sh = mul sub ulong 15 i ulong 4
+nib = and shr v sh ulong 15
+zg_ob get zb_t_hex nib
+end
+end
+
+fn zb_eq_text buf view uchar * n ulong s view uchar * to bool
+if ne n len s
+ret false
+end
+for i ulong n bound 64
+if ne get buf i get s i
+ret false
+end
+end
+ret true
+end
+
+note --- OMZB01 payload writer (writes directly into zb_pkt[144..1088)) ---
+fn zb_p_byte c uchar to void
+pos = get zb_pay_len 0
+if lt pos ZB_MAX_PAY
+put zb_pkt add 144 pos c
+put zb_pay_len 0 add pos 1
+end
+end
+
+fn zb_p_text s view uchar * to void
+n = len s
+for i ulong n bound 256
+zb_p_byte get s i
+end
+end
+
+fn zb_p_hex64 v ulong to void
+for i ulong 16
+sh = mul sub ulong 15 i ulong 4
+nib = and shr v sh ulong 15
+zb_p_byte get zb_t_hex nib
+end
+end
+
+fn zb_p_hex8 v ulong to void
+hi = and shr v ulong 4 ulong 15
+lo = and v ulong 15
+zb_p_byte get zb_t_hex hi
+zb_p_byte get zb_t_hex lo
+end
+
+fn zb_p_hex4 v ulong to void
+lo = and v ulong 15
+zb_p_byte get zb_t_hex lo
+end
+
+fn zb_p_bhash to void
+for i ulong 16
+zb_p_byte get zb_bhash i
+end
+end
+
+fn zb_p_fbuf_slice st ulong en ulong maxc ulong to void
+if ge st en
+ret
+end
+avail = sub en st
+lim = avail
+trunc = false
+if gt lim maxc
+lim = maxc
+trunc = true
+end
+for i ulong lim bound 256
+idx = add st i
+if lt idx ZB_FBUF_CAP
+c = get zb_fbuf idx
+if eq c 10
+zb_p_byte 32
+else
+if eq c 13
+zb_p_byte 32
+else
+zb_p_byte c
+end
+end
+end
+end
+if trunc
+zb_p_text zb_t_dots
+end
+end
+
+note --- zg_p2 path helpers (never clobber zg_p1 store path) ---
+fn zb_p2_reset to void
+put zg_p2l 0 0
+end
+
+fn zb_p2_byte c uchar to void
+pos = get zg_p2l 0
+if lt pos 4095
+put zg_p2 pos c
+put zg_p2l 0 add pos 1
+end
+end
+
+fn zb_p2_text s view uchar * to void
+n = len s
+for i ulong n bound 512
+zb_p2_byte get s i
+end
+end
+
+fn zb_p2_home to void
+n = get zb_home_len 0
+for i ulong n bound 256
+zb_p2_byte get zb_home i
+end
+end
+
+fn zb_p2_sdir to void
+n = get zb_sdr_len 0
+for i ulong n bound 512
+zb_p2_byte get zb_sdr_path i
+end
+end
+
+fn zb_p2_id to void
+n = get zb_id_len 0
+for i ulong n bound 128
+zb_p2_byte get zb_id i
+end
+end
+
+fn zb_p2_from_bel to void
+zb_p2_reset
+n = get zb_bel_len 0
+for i ulong n bound 512
+zb_p2_byte get zb_bel_path i
+end
+end
+
+fn zb_p2_from_brd to void
+zb_p2_reset
+n = get zb_brd_len 0
+for i ulong n bound 512
+zb_p2_byte get zb_brd_path i
+end
+end
+
+fn zb_p2_from_dsc to void
+zb_p2_reset
+n = get zb_dsc_len 0
+for i ulong n bound 512
+zb_p2_byte get zb_dsc_path i
+end
+end
+
+note --- environment initialization via portable zp_getenv ---
+fn zb_init_env_one to void
+tmp = new uchar 512 0
+r0 = zp_getenv zb_env_home tmp 255
+if gt r0 0
+u0 = ulong r0
+for i0 ulong u0 bound 256
+put zb_home i0 get tmp i0
+end
+put zb_home_len 0 u0
+else
+nh = len zb_def_home
+for ih ulong nh bound 64
+put zb_home ih get zb_def_home ih
+end
+put zb_home_len 0 nh
+end
+r1 = zp_getenv zb_env_bel tmp 511
+if gt r1 0
+u1 = ulong r1
+for i1 ulong u1 bound 512
+put zb_bel_path i1 get tmp i1
+end
+put zb_bel_len 0 u1
+else
+put zb_bel_len 0 0
+end
+r2 = zp_getenv zb_env_brd tmp 511
+if gt r2 0
+u2 = ulong r2
+for i2 ulong u2 bound 512
+put zb_brd_path i2 get tmp i2
+end
+put zb_brd_len 0 u2
+else
+put zb_brd_len 0 0
+end
+end
+
+fn zb_init_env_two to void
+tmp = new uchar 512 0
+r3 = zp_getenv zb_env_dsc tmp 511
+if gt r3 0
+u3 = ulong r3
+for i3 ulong u3 bound 512
+put zb_dsc_path i3 get tmp i3
+end
+put zb_dsc_len 0 u3
+else
+put zb_dsc_len 0 0
+end
+r4 = zp_getenv zb_env_sdr tmp 511
+if gt r4 0
+u4 = ulong r4
+for i4 ulong u4 bound 512
+put zb_sdr_path i4 get tmp i4
+end
+put zb_sdr_len 0 u4
+put zb_sdr_cust 0 1
+else
+put zb_sdr_len 0 0
+put zb_sdr_cust 0 0
+end
+r5 = zp_getenv zb_env_tok tmp 255
+if gt r5 0
+u5 = ulong r5
+for i5 ulong u5 bound 256
+put zb_ctok i5 get tmp i5
+end
+put zb_ctok_len 0 u5
+else
+put zb_ctok_len 0 0
+end
+end
+
+fn zb_set_default_paths to void
+if eq get zb_bel_len 0 0
+zb_p2_reset
+zb_p2_home
+zb_p2_text zb_t_bel_rel
+nb0 = get zg_p2l 0
+for i0 ulong nb0 bound 512
+put zb_bel_path i0 get zg_p2 i0
+end
+put zb_bel_len 0 nb0
+end
+if eq get zb_brd_len 0 0
+zb_p2_reset
+zb_p2_home
+zb_p2_text zb_t_brd_rel
+nb1 = get zg_p2l 0
+for i1 ulong nb1 bound 512
+put zb_brd_path i1 get zg_p2 i1
+end
+put zb_brd_len 0 nb1
+end
+if eq get zb_dsc_len 0 0
+zb_p2_reset
+zb_p2_home
+zb_p2_text zb_t_dsc_rel
+nb2 = get zg_p2l 0
+for i2 ulong nb2 bound 512
+put zb_dsc_path i2 get zg_p2 i2
+end
+put zb_dsc_len 0 nb2
+end
+if eq get zb_sdr_len 0 0
+zb_p2_reset
+zb_p2_home
+zb_p2_text zb_t_sdr_l3
+nb3 = get zg_p2l 0
+for i3 ulong nb3 bound 512
+put zb_sdr_path i3 get zg_p2 i3
+end
+put zb_sdr_len 0 nb3
+end
+end
+
+fn zb_init_env to void
+zb_init_env_one
+zb_init_env_two
+zb_set_default_paths
+end
+
+note --- streaming CORE_BELIEFS.md hash (zero 64 KiB cap) ---
+fn zb_load_beliefs_stream to bool
+put zb_bel_ok 0 0
+put zb_bel_hash 0 0
+zb_p2_from_bel
+fd = zp_open_rd_p2
+if lt fd 0
+ret false
+end
+h = zb_fnv_init
+tot = ulong 0
+while true bound 9223372036854775807
+nr = zp_read_wchunk int fd 65536
+if lt nr 0
+fc0 = zp_close int fd
+ret false
+end
+if eq nr 0
+break
+end
+unr = ulong nr
+for i ulong unr bound 65536
+h = zb_fnv_byte h get zg_wchunk i
+end
+tot = add tot unr
+end
+fc1 = zp_close int fd
+if eq tot 0
+ret false
+end
+put zb_bel_hash 0 h
+zb_write_hex64_bhash h
+put zb_bel_ok 0 1
+ret true
+end
+
+note --- file head/tail readers into zb_fbuf ---
+fn zb_read_p2_tail to bool
+put zb_fbuf_len 0 0
+put zb_fbuf_sought 0 0
+fd = zp_open_rd_p2
+if lt fd 0
+ret false
+end
+sz = zp_seek int fd 0 2
+if gt sz 0
+usz = bitcast ulong sz
+if gt usz ZB_FBUF_CAP
+off = sub usz ZB_FBUF_CAP
+sk = zp_seek int fd long off 0
+put zb_fbuf_sought 0 1
+else
+sk = zp_seek int fd 0 0
+end
+else
+sk = zp_seek int fd 0 0
+end
+got = ulong 0
+while lt got ZB_FBUF_CAP bound 256
+want = sub ZB_FBUF_CAP got
+nr = zp_read_wchunk int fd want
+if le nr 0
+break
+end
+unr = ulong nr
+for i ulong unr bound 65536
+idx = add got i
+if lt idx ZB_FBUF_CAP
+put zb_fbuf idx get zg_wchunk i
+end
+end
+got = add got unr
+end
+fc = zp_close int fd
+put zb_fbuf_len 0 got
+ret true
+end
+
+fn zb_read_p2_head to bool
+put zb_fbuf_len 0 0
+put zb_fbuf_sought 0 0
+fd = zp_open_rd_p2
+if lt fd 0
+ret false
+end
+got = ulong 0
+while lt got ZB_FBUF_CAP bound 256
+want = sub ZB_FBUF_CAP got
+nr = zp_read_wchunk int fd want
+if le nr 0
+break
+end
+unr = ulong nr
+for i ulong unr bound 65536
+idx = add got i
+if lt idx ZB_FBUF_CAP
+put zb_fbuf idx get zg_wchunk i
+end
+end
+got = add got unr
+end
+fc = zp_close int fd
+put zb_fbuf_len 0 got
+ret true
+end
+
+note --- repo ref & bare-mask scanner ---
+fn zb_is_hex c uchar to bool
+if ge c 48
+if le c 57
+ret true
+end
+end
+if ge c 97
+if le c 102
+ret true
+end
+end
+if ge c 65
+if le c 70
+ret true
+end
+end
+ret false
+end
+
+fn zb_lower_ascii c uchar to uchar
+if ge c 65
+if le c 90
+ret add c 32
+end
+end
+ret c
+end
+
+fn zb_try_loose_ref repo view uchar * to bool
+zb_p2_reset
+zb_p2_home
+zb_p2_text zb_t_git_pfx
+zb_p2_text repo
+zb_p2_text zb_t_git_sfx
+fd = zp_open_rd_p2
+if lt fd 0
+ret false
+end
+nr = zp_read_wchunk int fd 64
+fc = zp_close int fd
+if lt nr 9
+ret false
+end
+for i ulong 9
+c = get zg_wchunk i
+if not zb_is_hex c
+ret false
+end
+put zb_sha i c
+end
+put zb_sha_ok 0 1
+ret true
+end
+
+fn zb_fbuf_match_ref st ulong en ulong to bool
+if lt en st
+ret false
+end
+ln = sub en st
+if lt ln 56
+ret false
+end
+i40 = add st 40
+if ge i40 ZB_FBUF_CAP
+ret false
+end
+if ne get zb_fbuf i40 32
+ret false
+end
+rlen = len zb_t_ref_main
+if ne sub ln 41 rlen
+ret false
+end
+for i ulong rlen bound 32
+idx = add add st 41 i
+if ge idx ZB_FBUF_CAP
+ret false
+end
+if ne get zb_fbuf idx get zb_t_ref_main i
+ret false
+end
+end
+for j ulong 9
+idx2 = add st j
+if ge idx2 ZB_FBUF_CAP
+ret false
+end
+if not zb_is_hex get zb_fbuf idx2
+ret false
+end
+end
+for k ulong 9
+idx3 = add st k
+if lt idx3 ZB_FBUF_CAP
+put zb_sha k get zb_fbuf idx3
+end
+end
+put zb_sha_ok 0 1
+ret true
+end
+
+fn zb_try_packed_ref repo view uchar * to bool
+zb_p2_reset
+zb_p2_home
+zb_p2_text zb_t_git_pfx
+zb_p2_text repo
+zb_p2_text zb_t_git_pack
+if not zb_read_p2_tail
+ret false
+end
+n = get zb_fbuf_len 0
+pos = ulong 0
+while lt pos n bound 65536
+st = pos
+while lt pos n bound 65536
+if ge pos ZB_FBUF_CAP
+break
+end
+if eq get zb_fbuf pos 10
+break
+end
+pos = add pos 1
+end
+en = pos
+if gt en st
+p1 = sub en 1
+if lt p1 ZB_FBUF_CAP
+if eq get zb_fbuf p1 13
+en = p1
+end
+end
+end
+if zb_fbuf_match_ref st en
+ret true
+end
+if lt pos n
+pos = add pos 1
+end
+end
+ret false
+end
+
+fn zb_scan_repo idx ulong repo view uchar * check_home bool to void
+put zb_sha_ok 0 0
+ok = zb_try_loose_ref repo
+if not ok
+ok = zb_try_packed_ref repo
+end
+base = mul idx 9
+if eq get zb_sha_ok 0 1
+put zb_rok idx 1
+for i ulong 9
+put zb_rshas add base i get zb_sha i
+end
+else
+put zb_rok idx 0
+for i ulong 9
+put zb_rshas add base i 63
+end
+end
+zb_p2_reset
+zb_p2_home
+zb_p2_text zb_t_ws_pfx
+zb_p2_text repo
+has_ws = zp_exists_p2
+has_home = false
+if not has_ws
+if check_home
+zb_p2_reset
+zb_p2_home
+zb_p2_text zb_t_slash
+zb_p2_text repo
+has_home = zp_exists_p2
+end
+end
+if has_ws
+put zb_rbare idx 0
+else
+if has_home
+put zb_rbare idx 0
+else
+put zb_rbare idx 1
+end
+end
+end
+
+fn zb_compute_repo_math to void
+h = zb_fnv_init
+bm = ulong 0
+for idx ulong 9
+base = mul idx 9
+for j ulong 9
+h = zb_fnv_byte h get zb_rshas add base j
+end
+if eq get zb_rbare idx 1
+h = zb_fnv_byte h 49
+bm = or bm shl ulong 1 idx
+else
+h = zb_fnv_byte h 48
+end
+end
+put zb_repo_root 0 h
+put zb_bare_mask 0 bm
+end
+
+fn zb_emit_one_repo idx ulong repo view uchar * to void
+zb_p_text zb_t_space
+zb_p_text repo
+zb_p_text zb_t_at
+if eq get zb_rok idx 1
+base = mul idx 9
+for i ulong 9
+zb_p_byte get zb_rshas add base i
+end
+else
+zb_p_text zb_t_unavail
+end
+if eq get zb_rbare idx 1
+zb_p_text zb_t_bare_tag
+zb_p_text repo
+zb_p_text zb_t_bare_end
+end
+end
+
+fn zb_emit_all_repos to void
+zb_scan_repo 0 zb_t_r_mv true
+zb_scan_repo 1 zb_t_r_loom false
+zb_scan_repo 2 zb_t_r_mind4d false
+zb_scan_repo 3 zb_t_r_cortex false
+zb_scan_repo 4 zb_t_r_verdant false
+zb_scan_repo 5 zb_t_r_helix false
+zb_scan_repo 6 zb_t_r_droids false
+zb_scan_repo 7 zb_t_r_principia false
+zb_scan_repo 8 zb_t_r_harness false
+zb_compute_repo_math
+zb_p_text zb_t_repos_pre
+zb_p_hex64 get zb_repo_root 0
+zb_p_text zb_t_bmask_pre
+zb_p_hex8 get zb_bare_mask 0
+zb_emit_one_repo 0 zb_t_r_mv
+zb_emit_one_repo 1 zb_t_r_loom
+zb_emit_one_repo 2 zb_t_r_mind4d
+zb_emit_one_repo 3 zb_t_r_cortex
+zb_emit_one_repo 4 zb_t_r_verdant
+zb_emit_one_repo 5 zb_t_r_helix
+zb_emit_one_repo 6 zb_t_r_droids
+zb_emit_one_repo 7 zb_t_r_principia
+zb_emit_one_repo 8 zb_t_r_harness
+zb_p_text zb_t_nl
+end
+
+note --- loopback port scanner ---
+fn zb_emit_space_one idx ulong label view uchar * tail view uchar * has_tail bool to void
+zb_p_text label
+if eq get zb_pup idx 1
+zb_p_text zb_t_up
+else
+zb_p_text zb_t_down
+end
+if has_tail
+zb_p_text tail
+end
+end
+
+fn zb_emit_all_spaces to void
+pm = ulong 0
+if zp_probe_loopback 18140 150
+put zb_pup 0 1
+pm = or pm 1
+else
+put zb_pup 0 0
+end
+if zp_probe_loopback 18080 150
+put zb_pup 1 1
+pm = or pm 2
+else
+put zb_pup 1 0
+end
+if zp_probe_loopback 18090 150
+put zb_pup 2 1
+pm = or pm 4
+else
+put zb_pup 2 0
+end
+if zp_probe_loopback 18091 150
+put zb_pup 3 1
+pm = or pm 8
+else
+put zb_pup 3 0
+end
+put zb_port_mask 0 pm
+zb_p_text zb_t_sp_pre
+zb_p_hex4 pm
+zb_emit_space_one 0 zb_t_p_18140 zb_t_p_18140_t true
+zb_emit_space_one 1 zb_t_p_18080 zb_t_p_18080_t true
+zb_emit_space_one 2 zb_t_p_18090 zb_t_space false
+zb_emit_space_one 3 zb_t_p_18091 zb_t_space false
+zb_p_text zb_t_nl
+end
+
+note --- BOARD.md & DISCOVERY-BOARD.md tail extractors ---
+fn zb_fbuf_trim_start st ulong en ulong to ulong
+s = st
+while lt s en bound 65536
+if ge s ZB_FBUF_CAP
+break
+end
+c = get zb_fbuf s
+if eq c 32
+s = add s 1
+else
+if eq c 9
+s = add s 1
+else
+break
+end
+end
+end
+ret s
+end
+
+fn zb_fbuf_trim_end st ulong en ulong to ulong
+e = en
+while gt e st bound 65536
+p = sub e 1
+if ge p ZB_FBUF_CAP
+break
+end
+c = get zb_fbuf p
+is_ws = false
+if eq c 13
+is_ws = true
+else
+if eq c 32
+is_ws = true
+else
+if eq c 9
+is_ws = true
+end
+end
+end
+if not is_ws
+break
+end
+e = p
+end
+ret e
+end
+
+fn zb_fbuf_min_start to ulong
+if eq get zb_fbuf_sought 0 0
+ret 0
+end
+n = get zb_fbuf_len 0
+for i ulong n bound 65536
+if lt i ZB_FBUF_CAP
+if eq get zb_fbuf i 10
+ret add i 1
+end
+end
+end
+ret n
+end
+
+fn zb_fbuf_find_pipe st ulong en ulong to ulong
+p = st
+while lt p en bound 65536
+if ge p ZB_FBUF_CAP
+break
+end
+if eq get zb_fbuf p 124
+ret p
+end
+p = add p 1
+end
+ret en
+end
+
+fn zb_fbuf_field_eq st ulong en ulong pat view uchar * to bool
+s = zb_fbuf_trim_start st en
+e = zb_fbuf_trim_end s en
+pn = len pat
+if ne sub e s pn
+ret false
+end
+for i ulong pn bound 32
+idx = add s i
+if ge idx ZB_FBUF_CAP
+ret false
+end
+if ne get zb_fbuf idx get pat i
+ret false
+end
+end
+ret true
+end
+
+fn zb_disc_is_target st ulong en ulong to bool
+p0 = zb_fbuf_find_pipe st en
+if ge p0 en
+ret false
+end
+f1_st = add p0 1
+p1 = zb_fbuf_find_pipe f1_st en
+if zb_fbuf_field_eq f1_st p1 zb_t_st_new
+ret true
+end
+if zb_fbuf_field_eq f1_st p1 zb_t_st_pub
+ret true
+end
+ret false
+end
+
+fn zb_emit_last_board to void
+zb_p2_from_brd
+if not zb_read_p2_tail
+zb_p_text zb_t_unavail
+ret
+end
+n = get zb_fbuf_len 0
+min_st = zb_fbuf_min_start
+pos = n
+while gt pos min_st bound 65536
+en = pos
+st = pos
+while gt st min_st bound 65536
+p1 = sub st 1
+if ge p1 ZB_FBUF_CAP
+break
+end
+if eq get zb_fbuf p1 10
+break
+end
+st = p1
+end
+te = zb_fbuf_trim_end st en
+ts = zb_fbuf_trim_start st te
+if gt te ts
+zb_p_fbuf_slice ts te 60
+ret
+end
+if gt st min_st
+pos = sub st 1
+else
+pos = min_st
+end
+end
+zb_p_text zb_t_unavail
+end
+
+fn zb_emit_disc_tail p2 ulong en ulong to void
+p3 = zb_fbuf_find_pipe add p2 1 en
+if ge p3 en
+ret
+end
+p4 = zb_fbuf_find_pipe add p3 1 en
+if ge p4 en
+ret
+end
+p5 = zb_fbuf_find_pipe add p4 1 en
+if lt p5 en
+f6_s = zb_fbuf_trim_start add p5 1 en
+f6_e = zb_fbuf_trim_end f6_s en
+if gt f6_e f6_s
+zb_p_text zb_t_lp
+zb_p_fbuf_slice f6_s f6_e 36
+zb_p_text zb_t_rp
+end
+end
+end
+
+fn zb_emit_disc_summary st ulong en ulong to void
+p0 = zb_fbuf_find_pipe st en
+if ge p0 en
+zb_p_fbuf_slice st en 24
+ret
+end
+p1 = zb_fbuf_find_pipe add p0 1 en
+if ge p1 en
+zb_p_text zb_t_unavail
+ret
+end
+f2_in = add p1 1
+p2 = zb_fbuf_find_pipe f2_in en
+f2_s = zb_fbuf_trim_start f2_in p2
+f2_e = zb_fbuf_trim_end f2_s p2
+zb_p_fbuf_slice f2_s f2_e 24
+if lt p2 en
+zb_emit_disc_tail p2 en
+end
+end
+
+fn zb_emit_last_disc to void
+zb_p2_from_dsc
+if not zb_read_p2_tail
+zb_p_text zb_t_unavail
+ret
+end
+n = get zb_fbuf_len 0
+min_st = zb_fbuf_min_start
+pos = n
+while gt pos min_st bound 65536
+en = pos
+st = pos
+while gt st min_st bound 65536
+p1 = sub st 1
+if ge p1 ZB_FBUF_CAP
+break
+end
+if eq get zb_fbuf p1 10
+break
+end
+st = p1
+end
+te = zb_fbuf_trim_end st en
+if gt te st
+if zb_disc_is_target st te
+zb_emit_disc_summary st te
+ret
+end
+end
+if gt st min_st
+pos = sub st 1
+else
+pos = min_st
+end
+end
+zb_p_text zb_t_unavail
+end
+
+fn zb_build_payload to ulong
+put zb_pay_len 0 0
+zb_p_text zb_t_hdr
+if zb_load_beliefs_stream
+zb_p_text zb_t_bel_ok
+zb_p_bhash
+zb_p_text zb_t_bel_t1
+zb_p_text zb_t_bel_t2
+else
+zb_p_text zb_t_bel_miss
+end
+zb_emit_all_repos
+zb_emit_all_spaces
+zb_p_text zb_t_boards_pre
+zb_emit_last_board
+zb_p_text zb_t_boards_mid
+zb_emit_last_disc
+zb_p_text zb_t_boards_end
+ret get zb_pay_len 0
+end
+
+note --- OMZB01 SHA-256 & Ed25519 signing/verification ---
+fn zb_compute_pkt_sha plen ulong to void
+for i ulong 48
+put sh_dat i get zb_pkt i
+end
+for j ulong plen bound 944
+sidx = add 144 j
+if lt sidx 1120
+put sh_dat add 48 j get zb_pkt sidx
+end
+end
+sh_all add 48 plen
+end
+
+fn zb_check_pkt_sha plen ulong to bool
+zb_compute_pkt_sha plen
+for i ulong 32
+if ne get zb_pkt add 48 i get sh_dig i
+ret false
+end
+end
+ret true
+end
+
+fn zb_sign_pkt to void
+sd = new uchar 32 0
+mm = new uchar 65536 0
+sg = new uchar 64 0
+for i ulong 32
+put sd i get zg_seed i
+end
+dl = len zg_t_bdom
+for j ulong dl bound 32
+put mm j get zg_t_bdom j
+end
+for k ulong 80
+put mm add dl k get zb_pkt k
+end
+ues_sign sd mm add dl 80 sg
+for s ulong 64
+put zb_pkt add 80 s get sg s
+end
+end
+
+fn zb_verify_pkt_sig pk view uchar 32 to bool
+mm = new uchar 65536 0
+sg = new uchar 64 0
+dl = len zg_t_bdom
+for j ulong dl bound 32
+put mm j get zg_t_bdom j
+end
+for k ulong 80
+put mm add dl k get zb_pkt k
+end
+for s ulong 64
+put sg s get zb_pkt add 80 s
+end
+ret eq edverify pk mm add dl 80 sg ulong 0 ulong 1
+end
+
+fn zb_verify_pkt_mem tot ulong pk view uchar 32 to ulong
+if lt tot 145
+ret 73
+end
+if gt tot ZB_MAX_PKT
+ret 73
+end
+for i ulong 6
+if ne get zb_pkt i get zg_t_bmagic i
+ret 73
+end
+end
+if ne get zb_pkt 6 0
+ret 73
+end
+if ne get zb_pkt 7 0
+ret 73
+end
+if ne zb_pkt_u32 8 1
+ret 73
+end
+plen = zb_pkt_u32 12
+if eq plen 0
+ret 73
+end
+if gt plen ZB_MAX_PAY
+ret 73
+end
+if ne tot add 144 plen
+ret 73
+end
+if not zb_check_pkt_sha plen
+ret 73
+end
+if not zb_verify_pkt_sig pk
+ret 74
+end
+ret 0
+end
+
+note --- store key & capsule atomic helpers (use zg_p1 as <store>) ---
+fn zb_load_store_pub pk edit uchar 32 to bool
+p = zg_p1_join zb_t_pub
+n = zg_load_p2
+if ne n 32
+ret false
+end
+for i ulong 32
+put pk i get zg_buf i
+end
+ret true
+end
+
+fn zb_load_sec_arg idx ulong to bool
+n = zg_load_arg idx
+if eq n 32
+for i ulong 32
+put zg_seed i get zg_buf i
+end
+zg_derive_pub
+ret true
+end
+if eq n 64
+for j ulong 32
+put zg_seed j get zg_buf j
+end
+zg_derive_pub
+for k ulong 32
+if ne get zg_pub k get zg_buf add 32 k
+ret false
+end
+end
+ret true
+end
+ret false
+end
+
+fn zb_load_file_into_pkt to long
+n = zg_load_p2
+if lt n 145
+ret -1
+end
+if gt n long ZB_MAX_PKT
+ret -1
+end
+un = ulong n
+for i ulong un bound 1120
+if lt i 1120
+put zb_pkt i get zg_buf i
+end
+end
+ret n
+end
+
+fn zb_load_store_crumb to long
+pk = new uchar 32 0
+if not zb_load_store_pub pk
+ret -1
+end
+p = zg_p1_join zb_t_omzb
+n = zb_load_file_into_pkt
+if lt n 145
+ret -1
+end
+rc = zb_verify_pkt_mem ulong n pk
+if ne rc 0
+ret -1
+end
+ret n
+end
+
+fn zb_write_store_crumb_atomic clen ulong to bool
+buf = new uchar 1120 0
+if lt clen 145
+ret false
+end
+if gt clen ZB_MAX_PKT
+ret false
+end
+for i ulong clen bound 1120
+if lt i 1120
+put buf i get zb_pkt i
+end
+end
+p2 = zg_p1_join zb_t_omzbtmp
+if not zg_write_p2_raw buf clen 420
+ret false
+end
+p3 = zg_p1_join_p3 zb_t_omzb
+ret zp_rename_p2_p3
+end
+
+fn zb_accept_incoming_crumb clen ulong to bool
+pk = new uchar 32 0
+inc = new uchar 1120 0
+if lt clen 145
+ret false
+end
+if gt clen ZB_MAX_PKT
+ret false
+end
+if not zb_load_store_pub pk
+ret false
+end
+if ne zb_verify_pkt_mem clen pk 0
+ret false
+end
+inc_ep = zb_pkt_u64 16
+for i ulong clen bound 1120
+if lt i 1120
+put inc i get zb_pkt i
+end
+end
+loc_ep = ulong 0
+p = zg_p1_join zb_t_omzb
+ln = zb_load_file_into_pkt
+if ge ln 145
+if eq zb_verify_pkt_mem ulong ln pk 0
+loc_ep = zb_pkt_u64 16
+end
+end
+for j ulong clen bound 1120
+if lt j 1120
+put zb_pkt j get inc j
+end
+end
+if lt inc_ep loc_ep
+ret false
+end
+ret zb_write_store_crumb_atomic clen
+end
+
+note --- JSON escaping & stdout helpers for pulse hook modes ---
+fn zb_j_byte c uchar to void
+pos = get zb_jout_len 0
+if lt pos ZB_JOUT_CAP
+put zb_jout pos c
+put zb_jout_len 0 add pos 1
+end
+end
+
+fn zb_j_text s view uchar * to void
+n = len s
+for i ulong n bound 256
+zb_j_byte get s i
+end
+end
+
+fn zb_j_escape_ctrl c uchar to void
+if eq c 10
+zb_j_byte 92
+zb_j_byte 110
+ret
+end
+if eq c 13
+zb_j_byte 92
+zb_j_byte 114
+ret
+end
+if eq c 9
+zb_j_byte 92
+zb_j_byte 116
+ret
+end
+if eq c 8
+zb_j_byte 92
+zb_j_byte 98
+ret
+end
+if eq c 12
+zb_j_byte 92
+zb_j_byte 102
+ret
+end
+zb_j_byte 92
+zb_j_byte 117
+zb_j_byte 48
+zb_j_byte 48
+hi = ulong shr c 4
+lo = ulong and c 15
+zb_j_byte get zb_t_hex hi
+zb_j_byte get zb_t_hex lo
+end
+
+fn zb_j_escape_byte c uchar to void
+if eq c 34
+zb_j_byte 92
+zb_j_byte 34
+ret
+end
+if eq c 92
+zb_j_byte 92
+zb_j_byte 92
+ret
+end
+if lt c 32
+zb_j_escape_ctrl c
+ret
+end
+zb_j_byte c
+end
+
+fn zb_j_append_pkt_pay plen ulong to void
+for i ulong plen bound 1024
+sidx = add 144 i
+if lt sidx 1120
+zb_j_escape_byte get zb_pkt sidx
+end
+end
+end
+
+fn zb_j_append_text_esc s view uchar * to void
+n = len s
+for i ulong n bound 256
+zb_j_escape_byte get s i
+end
+end
+
+fn zb_j_append_fbuf_esc to void
+n = get zb_fbuf_len 0
+for i ulong n bound 4096
+if lt i ZB_FBUF_CAP
+zb_j_escape_byte get zb_fbuf i
+end
+end
+end
+
+fn zb_flush_jout to void
+n = get zb_jout_len 0
+put zg_on 0 0
+for i ulong n bound 8192
+if lt i ZB_JOUT_CAP
+zg_ob get zb_jout i
+end
+end
+zg_oflush 1
+end
+
+note --- stdin reader & AGY conversationId dedupe ---
+fn zb_read_stdin_all to void
+got = ulong 0
+while lt got ZB_STDIN_CAP bound 128
+want = sub ZB_STDIN_CAP got
+nr = zp_read_wchunk 0 want
+if le nr 0
+break
+end
+unr = ulong nr
+for i ulong unr bound 16384
+didx = add got i
+if lt didx ZB_STDIN_CAP
+put zb_stdin didx get zg_wchunk i
+end
+end
+got = add got unr
+end
+put zb_stdin_len 0 got
+end
+
+fn zb_is_safe_id c uchar to bool
+if ge c 48
+if le c 57
+ret true
+end
+end
+if ge c 65
+if le c 90
+ret true
+end
+end
+if ge c 97
+if le c 122
+ret true
+end
+end
+if eq c 45
+ret true
+end
+if eq c 95
+ret true
+end
+ret false
+end
+
+fn zb_stdin_match_at pos ulong pat view uchar * to bool
+n = get zb_stdin_len 0
+pn = len pat
+if gt add pos pn n
+ret false
+end
+for i ulong pn bound 32
+idx = add pos i
+if ge idx ZB_STDIN_CAP
+ret false
+end
+if ne get zb_stdin idx get pat i
+ret false
+end
+end
+ret true
+end
+
+fn zb_skip_stdin_ws p ulong n ulong to ulong
+cur = p
+while lt cur n bound 64
+if ge cur ZB_STDIN_CAP
+break
+end
+c = get zb_stdin cur
+if eq c 32
+cur = add cur 1
+else
+if eq c 9
+cur = add cur 1
+else
+break
+end
+end
+end
+ret cur
+end
+
+fn zb_read_stdin_id start_p ulong n ulong to bool
+p = start_p
+idn = ulong 0
+while lt p n bound 128
+if ge p ZB_STDIN_CAP
+break
+end
+ch = get zb_stdin p
+if eq ch 34
+break
+end
+if eq ch 92
+p = add p 1
+if ge p n
+break
+end
+if ge p ZB_STDIN_CAP
+break
+end
+ch = get zb_stdin p
+end
+if lt idn 96
+if zb_is_safe_id ch
+put zb_id idn ch
+else
+put zb_id idn 95
+end
+idn = add idn 1
+end
+p = add p 1
+end
+if gt idn 0
+put zb_id_len 0 idn
+ret true
+end
+ret false
+end
+
+fn zb_extract_json_id pat view uchar * to bool
+n = get zb_stdin_len 0
+pn = len pat
+if lt n pn
+ret false
+end
+lim = sub n pn
+pos = ulong 0
+while le pos lim bound 16384
+if zb_stdin_match_at pos pat
+p = zb_skip_stdin_ws add pos pn n
+if lt p n
+if lt p ZB_STDIN_CAP
+if eq get zb_stdin p 58
+p2 = zb_skip_stdin_ws add p 1 n
+if lt p2 n
+if lt p2 ZB_STDIN_CAP
+if eq get zb_stdin p2 34
+if zb_read_stdin_id add p2 1 n
+ret true
+end
+end
+end
+end
+end
+end
+end
+end
+pos = add pos 1
+end
+ret false
+end
+
+fn zb_append_u64_id v ulong to void
+if eq v 0
+idn = get zb_id_len 0
+if lt idn 96
+put zb_id idn 48
+put zb_id_len 0 add idn 1
+end
+ret
+end
+cnt = ulong 0
+cur = v
+while gt cur 0 bound 24
+rem_d = rem cur 10
+put zb_digs cnt uchar add 48 rem_d
+cnt = add cnt 1
+cur = div cur 10
+end
+while gt cnt 0 bound 24
+cnt = sub cnt 1
+idn = get zb_id_len 0
+if lt idn 96
+put zb_id idn get zb_digs cnt
+put zb_id_len 0 add idn 1
+end
+end
+end
+
+fn zb_resolve_agy_id to void
+put zb_id_len 0 0
+if zb_extract_json_id zb_t_k_cid1
+ret
+end
+if zb_extract_json_id zb_t_k_cid2
+ret
+end
+if zb_extract_json_id zb_t_k_sid1
+ret
+end
+if zb_extract_json_id zb_t_k_sid2
+ret
+end
+pn = len zb_t_ppid_pfx
+for i ulong pn bound 16
+put zb_id i get zb_t_ppid_pfx i
+end
+put zb_id_len 0 pn
+pp = zp_getppid
+if gt pp 0
+zb_append_u64_id bitcast ulong pp
+else
+p = zp_getpid
+if gt p 0
+zb_append_u64_id bitcast ulong p
+else
+zb_append_u64_id 0
+end
+end
+end
+
+fn zb_ensure_state_dir to void
+if eq get zb_sdr_cust 0 0
+zb_p2_reset
+zb_p2_home
+zb_p2_text zb_t_sdr_l1
+r1 = zp_mkdir_p2
+zb_p2_reset
+zb_p2_home
+zb_p2_text zb_t_sdr_l2
+r2 = zp_mkdir_p2
+end
+zb_p2_reset
+zb_p2_sdir
+r3 = zp_mkdir_p2
+end
+
+fn zb_check_and_mark_seen to bool
+zb_ensure_state_dir
+zb_p2_reset
+zb_p2_sdir
+zb_p2_text zb_t_seen_pfx
+zb_p2_id
+if zp_exists_p2
+ret true
+end
+ok = zg_write_p2_raw zb_t_mval len zb_t_mval 420
+ret false
+end
+
+note --- Fast UDP & TCP crumb pull/push helpers ---
+fn zb_udp_pull_read fd int req_id ulong to long
+nr = zp_recv_upkt fd 1200
+if lt nr 16
+ret -1
+end
+if not zg_up_chk_magic 138
+if zg_up_chk_magic 254
+ret -2
+end
+if zg_up_chk_magic 255
+ret -2
+end
+ret -1
+end
+if ne zg_up_u32 8 req_id
+ret -1
+end
+clen = zg_up_u32 12
+if lt clen 145
+ret -1
+end
+if gt clen ZB_MAX_PKT
+ret -1
+end
+if ne ulong nr add 16 clen
+ret -1
+end
+for k ulong clen bound 1120
+if lt k 1120
+put zb_pkt k get zg_upkt add 16 k
+end
+end
+ret long clen
+end
+
+fn zb_udp_pull_rpc port ulong timeout_ms ulong attempts ulong to long
+fd = zp_sock_udp
+if lt fd 0
+ret -1
+end
+if ne zp_connect_in int fd port 0
+xc = zp_close int fd
+ret -1
+end
+if not zp_sockname_in int fd
+xc = zp_close int fd
+ret -1
+end
+res = long -1
+for att ulong attempts bound 8
+req_id = add att 1
+zg_up_put_req 10 req_id
+nw = zp_send_upkt int fd 20
+if ne nw 20
+break
+end
+wr = zp_wait_read int fd timeout_ms
+if gt wr 0
+got = zb_udp_pull_read int fd req_id
+if ge got 145
+res = got
+break
+end
+if eq got -2
+break
+end
+end
+end
+xc = zp_close int fd
+ret res
+end
+
+fn zb_udp_push_rpc clen ulong port ulong to bool
+fd = zp_sock_udp
+if lt fd 0
+ret false
+end
+if ne zp_connect_in int fd port 0
+xc0 = zp_close int fd
+ret false
+end
+if not zp_sockname_in int fd
+xc1 = zp_close int fd
+ret false
+end
+ok = false
+for att ulong 4
+zg_up_put_req 11 add att 1
+for k ulong clen bound 1120
+if lt add 20 k 1200
+put zg_upkt add 20 k get zb_pkt k
+end
+end
+tot = add 20 clen
+nw = zp_send_upkt int fd tot
+if ne nw long tot
+break
+end
+wr = zp_wait_read int fd 1500
+if gt wr 0
+nr = zp_recv_upkt int fd 1200
+if ge nr 12
+if eq zg_up_u32 8 add att 1
+if zg_up_chk_magic 139
+ok = true
+break
+end
+if zg_up_chk_magic 254
+break
+end
+if zg_up_chk_magic 255
+break
+end
+end
+end
+end
+end
+xc2 = zp_close int fd
+ret ok
+end
+
+fn zb_tcp_pull_body fd int to long
+zg_wput_magic 10
+if not zg_send_whdr fd 7
+ret -1
+end
+if not zg_recv_whdr fd 1
+ret -1
+end
+if ne get zg_whdr 0 138
+ret -1
+end
+if not zg_recv_whdr fd 8
+ret -1
+end
+clen = zg_wget64 0
+if lt clen 145
+ret -1
+end
+if gt clen ZB_MAX_PKT
+ret -1
+end
+off = ulong 0
+while lt off clen bound 1120
+nr = zp_recv_wchunk fd sub clen off
+if le nr 0
+ret -1
+end
+got = ulong nr
+for j ulong got bound 1120
+didx = add off j
+if lt didx 1120
+put zb_pkt didx get zg_wchunk j
+end
+end
+off = add off got
+end
+ret long clen
+end
+
+fn zb_tcp_pull_rpc port ulong to long
+fd = zp_sock_tcp
+if lt fd 0
+ret -1
+end
+res = long -1
+if eq zp_connect_in int fd port 0
+res = zb_tcp_pull_body int fd
+end
+xc = zp_close int fd
+ret res
+end
+
+fn zb_tcp_push_rpc clen ulong port ulong to bool
+fd = zp_sock_tcp
+if lt fd 0
+ret false
+end
+if ne zp_connect_in int fd port 0
+xc0 = zp_close int fd
+ret false
+end
+zg_wput_magic 11
+zg_wput64 7 clen
+if not zg_send_whdr int fd 15
+xc1 = zp_close int fd
+ret false
+end
+for i ulong clen bound 1120
+if lt i 1120
+put zg_wchunk i get zb_pkt i
+end
+end
+if not zg_send_wchunk int fd clen
+xc2 = zp_close int fd
+ret false
+end
+if not zg_recv_whdr int fd 1
+xc3 = zp_close int fd
+ret false
+end
+ok = eq get zg_whdr 0 139
+xc4 = zp_close int fd
+ret ok
+end
+
+note --- Streaming file audit against authoritative OMZB01 belief_hash ---
+fn zb_fbuf_match_pat pos ulong n ulong pat view uchar * to bool
+pn = len pat
+if gt add pos pn n
+ret false
+end
+for i ulong pn bound 64
+idx = add pos i
+if ge idx ZB_FBUF_CAP
+ret false
+end
+if ne get zb_fbuf idx get pat i
+ret false
+end
+end
+ret true
+end
+
+fn zb_check_bhash_at st ulong n ulong to void
+if gt add st 16 n
+ret
+end
+for i ulong 16
+idx = add st i
+if ge idx ZB_FBUF_CAP
+ret
+end
+if not zb_is_hex get zb_fbuf idx
+ret
+end
+end
+put zb_aud_stamps 0 add get zb_aud_stamps 0 1
+same = true
+for j ulong 16
+idx2 = add st j
+if lt idx2 ZB_FBUF_CAP
+c = zb_lower_ascii get zb_fbuf idx2
+if ne c get zb_bhash j
+same = false
+end
+end
+end
+if not same
+hm = get zb_aud_hmis 0
+if eq hm 0
+for k ulong 16
+idx3 = add st k
+if lt idx3 ZB_FBUF_CAP
+put zb_found_hash k zb_lower_ascii get zb_fbuf idx3
+end
+end
+end
+put zb_aud_hmis 0 add hm 1
+end
+end
+
+fn zb_match_legacy pos ulong n ulong to bool
+if zb_fbuf_match_pat pos n zb_t_leg0
+ret true
+end
+if zb_fbuf_match_pat pos n zb_t_leg1
+ret true
+end
+if zb_fbuf_match_pat pos n zb_t_leg2
+ret true
+end
+if zb_fbuf_match_pat pos n zb_t_leg3
+ret true
+end
+if zb_fbuf_match_pat pos n zb_t_leg4
+ret true
+end
+if zb_fbuf_match_pat pos n zb_t_leg5
+ret true
+end
+ret false
+end
+
+fn zb_audit_scan_chunk n ulong to void
+for pos ulong n bound 65536
+if zb_fbuf_match_pat pos n zb_t_pat_bh
+zb_check_bhash_at add pos len zb_t_pat_bh n
+end
+if zb_match_legacy pos n
+put zb_aud_leg 0 add get zb_aud_leg 0 1
+end
+end
+end
+
+fn zb_o_arg_path to void
+n = get zb_arg_plen 0
+for i ulong n bound 512
+zg_ob get zb_arg_path i
+end
+end
+
+fn zb_o_bhash to void
+for i ulong 16
+zg_ob get zb_bhash i
+end
+end
+
+fn zb_audit_emit_result to int
+put zg_on 0 0
+if gt get zb_aud_hmis 0 0
+zg_ot zb_t_aud_dh
+zb_o_arg_path
+zg_ot zb_t_aud_exp
+zb_o_bhash
+zg_ot zb_t_aud_fnd
+for fi ulong 16
+zg_ob get zb_found_hash fi
+end
+zg_ob 10
+zg_oflush 1
+ret 75
+end
+if gt get zb_aud_stamps 0 0
+zg_ot zb_t_aud_clean
+zb_o_arg_path
+zg_ot zb_t_aud_bh
+zb_o_bhash
+zg_ob 10
+zg_oflush 1
+ret 0
+end
+if gt get zb_aud_leg 0 0
+zg_ot zb_t_aud_dl
+zb_o_arg_path
+zg_ot zb_t_aud_hits
+zg_odec get zb_aud_leg 0
+zg_ob 10
+zg_oflush 1
+ret 75
+end
+zg_ot zb_t_aud_clean
+zb_o_arg_path
+zg_ob 10
+zg_oflush 1
+ret 0
+end
+
+note --- Cortex HTTP sync helpers using portable zp_sock_tcp ---
+fn zb_req_reset to void
+put zb_req_len 0 0
+end
+
+fn zb_req_byte c uchar to void
+pos = get zb_req_len 0
+if lt pos ZB_REQ_CAP
+put zb_req pos c
+put zb_req_len 0 add pos 1
+end
+end
+
+fn zb_req_text s view uchar * to void
+n = len s
+for i ulong n bound 256
+zb_req_byte get s i
+end
+end
+
+fn zb_req_crlf to void
+zb_req_byte 13
+zb_req_byte 10
+end
+
+fn zb_req_u64 v ulong to void
+if eq v 0
+zb_req_byte 48
+ret
+end
+cnt = ulong 0
+cur = v
+while gt cur 0 bound 24
+rem_d = rem cur 10
+put zb_digs cnt uchar add 48 rem_d
+cnt = add cnt 1
+cur = div cur 10
+end
+while gt cnt 0 bound 24
+cnt = sub cnt 1
+zb_req_byte get zb_digs cnt
+end
+end
+
+fn zb_cortex_http_exchange to bool
+put zb_stdin_len 0 0
+put zg_ip 0 127
+put zg_ip 1 0
+put zg_ip 2 0
+put zg_ip 3 1
+fd = zp_sock_tcp
+if lt fd 0
+ret false
+end
+if ne zp_connect_in int fd 18080 0
+xc0 = zp_close int fd
+ret false
+end
+rlen = get zb_req_len 0
+for i ulong rlen bound 8192
+if lt i ZB_REQ_CAP
+put zg_wchunk i get zb_req i
+end
+end
+if not zg_send_wchunk int fd rlen
+xc1 = zp_close int fd
+ret false
+end
+got = ulong 0
+while lt got ZB_STDIN_CAP bound 256
+want = sub ZB_STDIN_CAP got
+nr = zp_recv_wchunk int fd want
+if le nr 0
+break
+end
+unr = ulong nr
+for j ulong unr bound 16384
+didx = add got j
+if lt didx ZB_STDIN_CAP
+put zb_stdin didx get zg_wchunk j
+end
+end
+got = add got unr
+end
+xc2 = zp_close int fd
+put zb_stdin_len 0 got
+ret gt got 0
+end
+
+fn zb_stdin_has_need to bool
+n = get zb_stdin_len 0
+nl = get zb_need_len 0
+if lt n nl
+ret false
+end
+lim = sub n nl
+pos = ulong 0
+while le pos lim bound 16384
+ok = true
+for i ulong nl bound 40
+idx = add pos i
+if ge idx ZB_STDIN_CAP
+ok = false
+break
+end
+if ne get zb_stdin idx get zb_need i
+ok = false
+break
+end
+end
+if ok
+ret true
+end
+pos = add pos 1
+end
+ret false
+end
+
+fn zb_set_need_bhash to void
+k = ulong 0
+pl = len zb_t_ctx_match
+for i ulong pl bound 32
+put zb_need k get zb_t_ctx_match i
+k = add k 1
+end
+for j ulong 16
+put zb_need k get zb_bhash j
+k = add k 1
+end
+put zb_need_len 0 k
+end
+
+fn zb_set_need_text s view uchar * to void
+pl = len s
+for i ulong pl bound 40
+put zb_need i get s i
+end
+put zb_need_len 0 pl
+end
+
+note --- CLI subcommands: zinga crumb <action> ---
+fn zb_cmd_init to int
+pk = new uchar 32 0
+if ne zp_argc 5
+zg_err zb_e_usage
+ret 60
+end
+if not zg_load_key32 4 1
+zg_err zg_e_badkey
+ret 61
+end
+for i ulong 32
+put pk i get zg_pub i
+end
+pl = zg_arg_p1 3
+md = zp_mkdir_p1
+p2 = zg_p1_join zb_t_pubtmp
+if not zg_write_p2_raw pk 32 420
+zg_err zg_e_io
+ret 66
+end
+p3 = zg_p1_join_p3 zb_t_pub
+if not zp_rename_p2_p3
+zg_err zg_e_io
+ret 66
+end
+put zg_on 0 0
+zg_ot zb_m_init
+zg_ohex32 pk
+zg_ob 10
+zg_oflush 1
+ret 0
+end
+
+fn zb_emit_check_or_pin_pub pk view uchar 32 to bool
+ex = new uchar 32 0
+p = zg_p1_join zb_t_pub
+if zp_exists_p2
+if not zb_load_store_pub ex
+ret false
+end
+ret zg_eq32 pk ex
+end
+p2 = zg_p1_join zb_t_pubtmp
+if not zg_write_p2_raw pk 32 420
+ret false
+end
+p3 = zg_p1_join_p3 zb_t_pub
+ret zp_rename_p2_p3
+end
+
+fn zb_emit_pack_and_sign epoch ulong plen ulong to ulong
+for z ulong 144
+put zb_pkt z 0
+end
+for m ulong 6
+put zb_pkt m get zg_t_bmagic m
+end
+zb_pkt_put32 8 1
+zb_pkt_put32 12 plen
+zb_pkt_put64 16 epoch
+zb_pkt_put64 24 get zb_bel_hash 0
+zb_pkt_put64 32 get zb_repo_root 0
+zb_pkt_put32 40 get zb_bare_mask 0
+zb_pkt_put32 44 get zb_port_mask 0
+zb_compute_pkt_sha plen
+for d ulong 32
+put zb_pkt add 48 d get sh_dig d
+end
+zb_sign_pkt
+ret add 144 plen
+end
+
+fn zb_cmd_emit to int
+pk = new uchar 32 0
+if ne zp_argc 5
+zg_err zb_e_usage
+ret 60
+end
+pl = zg_arg_p1 3
+md = zp_mkdir_p1
+if not zb_load_sec_arg 4
+zg_err zg_e_badkey
+ret 61
+end
+for i ulong 32
+put pk i get zg_pub i
+end
+if not zb_emit_check_or_pin_pub pk
+zg_err zb_e_sig
+ret 74
+end
+prev_ep = ulong 0
+ln = zb_load_store_crumb
+if ge ln 145
+prev_ep = zb_pkt_u64 16
+end
+next_ep = add prev_ep 1
+zb_init_env
+plen = zb_build_payload
+tot = zb_emit_pack_and_sign next_ep plen
+vrc = zb_verify_pkt_mem tot pk
+if ne vrc 0
+zg_err zg_e_omzb
+ret int vrc
+end
+if not zb_write_store_crumb_atomic tot
+zg_err zg_e_io
+ret 66
+end
+put zg_on 0 0
+zg_ot zb_m_emit
+zg_odec next_ep
+zg_ot zb_m_bh
+zb_ohex64 get zb_bel_hash 0
+zg_ot zb_m_rr
+zb_ohex64 get zb_repo_root 0
+zg_ot zb_m_by
+zg_odec tot
+zg_ob 10
+zg_oflush 1
+ret 0
+end
+
+fn zb_cmd_verify to int
+pk = new uchar 32 0
+ac = zp_argc
+if lt ac 4
+zg_err zb_e_usage
+ret 60
+end
+if gt ac 5
+zg_err zb_e_usage
+ret 60
+end
+pl = zg_arg_p1 3
+if not zb_load_store_pub pk
+zg_err zb_e_sig
+ret 74
+end
+if eq ac 5
+ap = zg_arg_p2 4
+else
+p = zg_p1_join zb_t_omzb
+end
+n = zb_load_file_into_pkt
+if lt n 145
+zg_err zb_e_corrupt
+ret 73
+end
+rc = zb_verify_pkt_mem ulong n pk
+if eq rc 73
+zg_err zb_e_corrupt
+ret 73
+end
+if eq rc 74
+zg_err zb_e_sig
+ret 74
+end
+put zg_on 0 0
+zg_ot zb_m_ver
+zg_odec zb_pkt_u64 16
+zg_ot zb_m_bh
+zb_ohex64 zb_pkt_u64 24
+zg_ot zb_m_rr
+zb_ohex64 zb_pkt_u64 32
+zg_ot zb_m_by
+zg_odec ulong n
+zg_ob 10
+zg_oflush 1
+ret 0
+end
+
+fn zb_pulse_emit_hook mode ulong ok bool plen ulong to int
+if eq mode 0
+if not ok
+zg_err zb_e_corrupt
+ret 73
+end
+put zg_on 0 0
+for i ulong plen bound 1024
+sidx = add 144 i
+if lt sidx 1120
+zg_ob get zb_pkt sidx
+end
+end
+zg_oflush 1
+ret 0
+end
+put zb_jout_len 0 0
+if eq mode 1
+zb_j_text zb_t_ss_pre
+else
+zb_j_text zb_t_agy_pre
+end
+if ok
+zb_j_append_pkt_pay plen
+else
+zb_j_append_text_esc zb_t_unav_p
+end
+if eq mode 1
+zb_j_text zb_t_ss_suf
+else
+zb_j_text zb_t_agy_suf
+end
+zb_flush_jout
+ret 0
+end
+
+fn zb_pulse_try_udp_pull to void
+port = get zb_pull_port 0
+if eq port 0
+ret
+end
+nr = zb_udp_pull_rpc port 150 1
+if ge nr 145
+ok = zb_accept_incoming_crumb ulong nr
+end
+end
+
+fn zb_parse_pulse_flags ac ulong modep edit ulong 1 to bool
+buf = new uchar 64 0
+put modep 0 0
+put zb_pull_port 0 0
+idx = ulong 4
+while lt idx ac bound 16
+fl = zp_argread idx buf 63
+if le fl 0
+ret false
+end
+uf = ulong fl
+if zb_eq_text buf uf zb_f_raw
+put modep 0 0
+idx = add idx 1
+else
+if zb_eq_text buf uf zb_f_claude
+put modep 0 1
+idx = add idx 1
+else
+if zb_eq_text buf uf zb_f_codex
+put modep 0 1
+idx = add idx 1
+else
+if zb_eq_text buf uf zb_f_agy
+put modep 0 2
+idx = add idx 1
+else
+if zb_eq_text buf uf zb_f_pullu
+if gt add idx 2 ac
+ret false
+end
+if eq add idx 2 ac
+ret false
+end
+if not zg_parse_ip4 add idx 1
+ret false
+end
+put zb_pull_port 0 zg_parse_u64 add idx 2
+idx = add idx 3
+else
+ret false
+end
+end
+end
+end
+end
+end
+ret true
+end
+
+fn zb_cmd_pulse to int
+modep = new ulong 1 0
+ac = zp_argc
+if lt ac 4
+zg_err zb_e_usage
+ret 60
+end
+pl = zg_arg_p1 3
+if not zb_parse_pulse_flags ac modep
+zg_err zb_e_usage
+ret 60
+end
+mode = get modep 0
+zb_init_env
+if gt mode 0
+zb_read_stdin_all
+end
+if eq mode 2
+zb_resolve_agy_id
+if zb_check_and_mark_seen
+ret 0
+end
+end
+zb_pulse_try_udp_pull
+n = zb_load_store_crumb
+if ge n 145
+plen = zb_pkt_u32 12
+ret zb_pulse_emit_hook mode true plen
+end
+ret zb_pulse_emit_hook mode false 0
+end
+
+fn zb_audit_stream_fd fd int to void
+put zb_aud_stamps 0 0
+put zb_aud_hmis 0 0
+put zb_aud_leg 0 0
+carry = ulong 0
+while true bound 9223372036854775807
+nr = zp_read_wchunk fd sub ZB_FBUF_CAP carry
+if le nr 0
+break
+end
+unr = ulong nr
+for j ulong unr bound 65536
+didx = add carry j
+if lt didx ZB_FBUF_CAP
+put zb_fbuf didx get zg_wchunk j
+end
+end
+tot = add carry unr
+zb_audit_scan_chunk tot
+if ge tot 64
+carry = 64
+src_st = sub tot 64
+for ci ulong 64
+sidx = add src_st ci
+if lt sidx ZB_FBUF_CAP
+put zb_fbuf ci get zb_fbuf sidx
+end
+end
+else
+carry = 0
+end
+end
+end
+
+fn zb_cmd_audit to int
+if ne zp_argc 5
+zg_err zb_e_usage
+ret 60
+end
+pl = zg_arg_p1 3
+n = zb_load_store_crumb
+if lt n 145
+zg_err zb_e_corrupt
+ret 73
+end
+zb_write_hex64_bhash zb_pkt_u64 24
+ap = zg_arg_p2 4
+al = get zg_p2l 0
+if gt al 511
+al = 511
+end
+for i ulong al bound 512
+put zb_arg_path i get zg_p2 i
+end
+put zb_arg_plen 0 al
+fd = zp_open_rd_p2
+if lt fd 0
+put zg_on 0 0
+zg_ot zb_t_aud_err
+zg_ot zb_t_err_nofile
+zg_oflush 1
+ret 2
+end
+zb_audit_stream_fd int fd
+fc = zp_close int fd
+ret zb_audit_emit_result
+end
+
+fn zb_cmd_stamp to int
+if ne zp_argc 4
+zg_err zb_e_usage
+ret 60
+end
+pl = zg_arg_p1 3
+n = zb_load_store_crumb
+if lt n 145
+zg_err zb_e_corrupt
+ret 73
+end
+zb_write_hex64_bhash zb_pkt_u64 24
+put zg_on 0 0
+zg_ot zb_t_stamp_pre
+zb_o_bhash
+zg_ot zb_t_stamp_suf
+zg_oflush 1
+ret 0
+end
+
+fn zb_cmd_probe_port to int
+if ne zp_argc 4
+zg_err zb_e_usage
+ret 60
+end
+port = zg_parse_u64 3
+put zg_on 0 0
+zg_ot zb_t_probe_pfx
+zg_odec port
+zg_ot zb_t_space
+if zp_probe_loopback port 150
+zg_ot zb_t_up
+else
+zg_ot zb_t_down
+end
+zg_ob 10
+zg_oflush 1
+ret 0
+end
+
+fn zb_req_tok_header to void
+zb_req_text zb_t_http_auth
+tn = get zb_ctok_len 0
+for ti ulong tn bound 256
+zb_req_byte get zb_ctok ti
+end
+zb_req_crlf
+end
+
+fn zb_cortex_do_post to int
+put zb_jout_len 0 0
+zb_j_text zb_t_ctx_p1
+zb_j_text zb_t_ctx_p2
+zb_j_append_fbuf_esc
+zb_j_text zb_t_ctx_mid
+for bi ulong 16
+zb_j_byte get zb_bhash bi
+end
+zb_j_text zb_t_ctx_suf
+zb_req_reset
+zb_req_text zb_t_http_post1
+zb_req_crlf
+zb_req_text zb_t_http_host
+zb_req_crlf
+zb_req_tok_header
+zb_req_text zb_t_http_ct
+zb_req_crlf
+zb_req_text zb_t_http_cl
+jn = get zb_jout_len 0
+zb_req_u64 jn
+zb_req_crlf
+zb_req_text zb_t_http_conn
+zb_req_crlf
+zb_req_crlf
+for ji ulong jn bound 8192
+if lt ji ZB_JOUT_CAP
+zb_req_byte get zb_jout ji
+end
+end
+if zb_cortex_http_exchange
+zb_set_need_text zb_t_ctx_rec
+if zb_stdin_has_need
+put zg_on 0 0
+zg_ot zb_t_sync_wr
+zb_o_bhash
+zg_ot zb_t_sync_d1
+zg_oflush 1
+ret 0
+end
+end
+put zg_on 0 0
+zg_ot zb_t_sync_ehttp
+zg_oflush 1
+ret 9
+end
+
+fn zb_cmd_sync_cortex to int
+if ne zp_argc 4
+zg_err zb_e_usage
+ret 60
+end
+pl = zg_arg_p1 3
+zb_init_env
+if eq get zb_ctok_len 0 0
+put zg_on 0 0
+zg_ot zb_t_sync_etok
+zg_oflush 1
+ret 2
+end
+n = zb_load_store_crumb
+if lt n 145
+zg_err zb_e_corrupt
+ret 73
+end
+zb_write_hex64_bhash zb_pkt_u64 24
+zb_p2_from_bel
+if not zb_read_p2_head
+put zg_on 0 0
+zg_ot zb_t_sync_ebel
+zg_oflush 1
+ret 2
+end
+zb_req_reset
+zb_req_text zb_t_http_get1
+zb_req_crlf
+zb_req_text zb_t_http_host
+zb_req_crlf
+zb_req_tok_header
+zb_req_text zb_t_http_conn
+zb_req_crlf
+zb_req_crlf
+if zb_cortex_http_exchange
+zb_set_need_bhash
+if zb_stdin_has_need
+put zg_on 0 0
+zg_ot zb_t_sync_idem
+zb_o_bhash
+zg_ot zb_t_sync_d0
+zg_oflush 1
+ret 0
+end
+end
+ret zb_cortex_do_post
+end
+
+fn zb_cmd_push_udp to int
+if ne zp_argc 6
+zg_err zb_e_usage
+ret 60
+end
+pl = zg_arg_p1 3
+if not zg_parse_ip4 4
+zg_err zb_e_usage
+ret 60
+end
+port = zg_parse_u64 5
+n = zb_load_store_crumb
+if lt n 145
+zg_err zb_e_corrupt
+ret 73
+end
+if not zb_udp_push_rpc ulong n port
+zg_err zb_e_net
+ret 51
+end
+put zg_on 0 0
+zg_ot zb_m_pushu
+zg_odec zb_pkt_u64 16
+zg_ot zb_m_by
+zg_odec ulong n
+zg_ob 10
+zg_oflush 1
+ret 0
+end
+
+fn zb_cmd_pull_udp to int
+if ne zp_argc 6
+zg_err zb_e_usage
+ret 60
+end
+pl = zg_arg_p1 3
+if not zg_parse_ip4 4
+zg_err zb_e_usage
+ret 60
+end
+port = zg_parse_u64 5
+nr = zb_udp_pull_rpc port 1500 4
+if lt nr 145
+zg_err zb_e_net
+ret 51
+end
+if not zb_accept_incoming_crumb ulong nr
+zg_err zg_e_omzb
+ret 74
+end
+put zg_on 0 0
+zg_ot zb_m_pullu
+zg_odec zb_pkt_u64 16
+zg_ot zb_m_by
+zg_odec ulong nr
+zg_ob 10
+zg_oflush 1
+ret 0
+end
+
+fn zb_cmd_push_tcp to int
+if ne zp_argc 6
+zg_err zb_e_usage
+ret 60
+end
+pl = zg_arg_p1 3
+if not zg_parse_ip4 4
+zg_err zb_e_usage
+ret 60
+end
+port = zg_parse_u64 5
+n = zb_load_store_crumb
+if lt n 145
+zg_err zb_e_corrupt
+ret 73
+end
+if not zb_tcp_push_rpc ulong n port
+zg_err zb_e_net
+ret 51
+end
+put zg_on 0 0
+zg_ot zb_m_pusht
+zg_odec zb_pkt_u64 16
+zg_ot zb_m_by
+zg_odec ulong n
+zg_ob 10
+zg_oflush 1
+ret 0
+end
+
+fn zb_cmd_pull_tcp to int
+if ne zp_argc 6
+zg_err zb_e_usage
+ret 60
+end
+pl = zg_arg_p1 3
+if not zg_parse_ip4 4
+zg_err zb_e_usage
+ret 60
+end
+port = zg_parse_u64 5
+nr = zb_tcp_pull_rpc port
+if lt nr 145
+zg_err zb_e_net
+ret 51
+end
+if not zb_accept_incoming_crumb ulong nr
+zg_err zg_e_omzb
+ret 74
+end
+put zg_on 0 0
+zg_ot zb_m_pullt
+zg_odec zb_pkt_u64 16
+zg_ot zb_m_by
+zg_odec ulong nr
+zg_ob 10
+zg_oflush 1
+ret 0
+end
+
+fn zb_cmd_dispatch_net subc view uchar 64 us ulong to int
+if zb_eq_text subc us zb_c_push_u
+ret zb_cmd_push_udp
+end
+if zb_eq_text subc us zb_c_pull_u
+ret zb_cmd_pull_udp
+end
+if zb_eq_text subc us zb_c_push_t
+ret zb_cmd_push_tcp
+end
+if zb_eq_text subc us zb_c_pull_t
+ret zb_cmd_pull_tcp
+end
+zg_err zb_e_usage
+ret 60
+end
+
+fn zb_cmd_crumb to int
+subc = new uchar 64 0
+if lt zp_argc 3
+zg_err zb_e_usage
+ret 60
+end
+sl = zp_argread 2 subc 63
+if le sl 0
+zg_err zb_e_usage
+ret 60
+end
+us = ulong sl
+if zb_eq_text subc us zb_c_init
+ret zb_cmd_init
+end
+if zb_eq_text subc us zb_c_emit
+ret zb_cmd_emit
+end
+if zb_eq_text subc us zb_c_verify
+ret zb_cmd_verify
+end
+if zb_eq_text subc us zb_c_pulse
+ret zb_cmd_pulse
+end
+if zb_eq_text subc us zb_c_audit
+ret zb_cmd_audit
+end
+if zb_eq_text subc us zb_c_stamp
+ret zb_cmd_stamp
+end
+if zb_eq_text subc us zb_c_probe
+ret zb_cmd_probe_port
+end
+if zb_eq_text subc us zb_c_sync
+ret zb_cmd_sync_cortex
+end
+ret zb_cmd_dispatch_net subc us
+end

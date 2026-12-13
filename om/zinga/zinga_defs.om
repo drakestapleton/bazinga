@@ -83,6 +83,7 @@ global zg_lat_root uchar 32
 global zg_lat_stat ulong 8
 global zg_lcnt ulong 1
 global zg_wcnt ulong 1
+global zb_pkt uchar 1120
 
 text zg_t_magic "OMZG01"
 text zg_t_dom "OMZG01-SIG-V1"
@@ -116,3 +117,6 @@ text zg_lf_ext ".lean"
 text zg_m_lsync "ZINGA_LATTICE_SYNC_OK pulled="
 text zg_m_ls_p " pushed="
 text zg_m_ls_a " atoms="
+text zg_t_bmagic "OMZB01"
+text zg_t_bdom "OMZB01-SIG-V1"
+text zg_e_omzb "REFUSED: OMZB01 breadcrumb capsule invalid, corrupted, or bad signature"

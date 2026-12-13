@@ -25,7 +25,7 @@ global zg_lcls ulong 512
 global zg_llbl uchar 40960
 
 global zp_rg uchar 128
-global zp_fn ulong 40
+global zp_fn ulong 64
 global zp_nm uchar 256
 global zp_inited ulong 1
 global zp_abuf uchar 8192
@@ -33,7 +33,7 @@ global zp_pool uchar 16384
 global zp_argvp uchar 576
 global zp_envp uchar 576
 
-text zp_syms "_NSGetArgc|_NSGetArgv|memcpy|strlen|arc4random_buf|signal|open|creat|fchmod|read|write|close|fsync|mkdir|rename|opendir|readdir|closedir|fork|dup2|execve|waitpid|_exit|socket|setsockopt|bind|connect|listen|accept|getsockname|send|recv|sendto|recvfrom|poll|__error|"
+text zp_syms "_NSGetArgc|_NSGetArgv|memcpy|strlen|arc4random_buf|signal|open|creat|fchmod|read|write|close|fsync|mkdir|rename|opendir|readdir|closedir|fork|dup2|execve|waitpid|_exit|socket|setsockopt|bind|connect|listen|accept|getsockname|send|recv|sendto|recvfrom|poll|__error|getenv|access|lseek|getpid|getppid|fcntl|getpeername|"
 text zp_devnull "/dev/null"
 
 note --- fixed Mach-O BSS capacity guards (fail closed if exceeded, never silent truncation) ---
@@ -946,4 +946,139 @@ zp_p64 40 16
 zp_p64 120 0
 nw = libcall get zp_fn 32 zp_rg 0 128
 ret eq nw long n
+end
+
+note --- OMZB01 Darwin environment, seek, existence, pid, and loopback probe primitives ---
+fn zp_getenv name view uchar * dst edit uchar * cap ulong to long
+nl = len name
+if eq nl 0
+ret -1
+end
+if ge nl 255
+ret -1
+end
+for i ulong nl bound 255
+put zp_nm i get name i
+end
+put zp_nm nl 0
+p = bitcast ulong zp_c1 36 bitcast ulong libptr zp_nm 0 256
+if eq p 0
+ret -1
+end
+sl = bitcast ulong zp_c1 3 p
+cn = sl
+if gt cn cap
+cn = cap
+end
+if gt cn 8192
+cn = 8192
+end
+if gt cn 0
+r = zp_c3 2 bitcast ulong libptr zp_abuf 0 8192 p cn
+for j ulong cn bound 8192
+put dst j get zp_abuf j
+end
+end
+ret long cn
+end
+
+fn zp_exists_p2 to bool
+n = get zg_p2l 0
+if eq n 0
+ret false
+end
+if ge n 4096
+ret false
+end
+put zg_p2 n 0
+r = zp_s32 zp_c2 37 bitcast ulong libptr zg_p2 0 4096 0
+ret eq r 0
+end
+
+fn zp_seek fd int off long whence int to long
+ret zp_c3 38 ulong fd bitcast ulong off ulong whence
+end
+
+fn zp_getpid to long
+ret zp_s32 zp_c0 39
+end
+
+fn zp_getppid to long
+ret zp_s32 zp_c0 40
+end
+
+fn zp_probe_loopback_wait fd int timeout_ms ulong to bool
+pfd = new uchar 8 0
+sa2 = new uchar 16 0
+sl = new uchar 4 0
+zp_put32_le pfd 0 ulong fd
+put pfd 4 4
+put pfd 5 0
+pr = long -1
+for st ulong 16
+put pfd 6 0
+put pfd 7 0
+pr = zp_s32 zp_c3 34 bitcast ulong libptr pfd 0 8 1 timeout_ms
+if ge pr 0
+break
+end
+if ne zp_errno 4
+break
+end
+end
+if le pr 0
+ret false
+end
+rev = zp_u16_le pfd 6
+if ne and rev 24 0
+ret false
+end
+zp_put32_le sl 0 16
+gp = zp_s32 zp_c3 42 ulong fd bitcast ulong libptr sa2 0 16 bitcast ulong libptr sl 0 4
+ret eq gp 0
+end
+
+fn zp_probe_prep_fd fd int timeout_ms ulong to void
+tv = new uchar 16 0
+zp_put64_le tv 0 div timeout_ms 1000
+zp_put32_le tv 8 mul rem timeout_ms 1000 1000
+rs = zp_c5 24 ulong fd 65535 4101 bitcast ulong libptr tv 0 16 16
+rf = zp_s32 zp_c3 41 ulong fd 4 4
+end
+
+fn zp_probe_loopback port ulong timeout_ms ulong to bool
+sa = new uchar 16 0
+if eq port 0
+ret false
+end
+if gt port 65535
+ret false
+end
+fd = zp_sock_tcp
+if lt fd 0
+ret false
+end
+zp_probe_prep_fd int fd timeout_ms
+put sa 0 16
+put sa 1 2
+put sa 2 uchar and shr port 8 255
+put sa 3 uchar and port 255
+put sa 4 127
+put sa 7 1
+cr = zp_s32 zp_c3 26 bitcast ulong fd bitcast ulong libptr sa 0 16 16
+ok = false
+if eq cr 0
+ok = true
+else
+en = zp_errno
+if eq en 36
+ok = zp_probe_loopback_wait int fd timeout_ms
+else
+if eq en 4
+ok = zp_probe_loopback_wait int fd timeout_ms
+end
+end
+end
+fc = zp_close int fd
+ret ok
 end
