@@ -46,6 +46,7 @@ PASS derive-evp-check-ok (rc=0)
 PASS derive-evp-check-msg
 PASS neg-derive-evp-tamper (rc=68)
 PASS derive-evp-repo-canonical (rc=0)
+PASS derive-evp-repo-canonical-digest
 PASS neg-derive-lakefile-retired (rc=64)
 PASS neg-derive-lakefile-fail-closed
 PASS keygen-agent2 (rc=0)
@@ -84,7 +85,6 @@ PASS verify-udp-pushed-srv (rc=0)
 PASS verify-udp-pushed-srv-counts
 PASS sync-udp-push-frontier-match
 PASS neg-sync-udp-diverged (rc=52)
-cp: -r not specified; omitting directory './tests/fixtures/proofs_evp/IgnoredSubdir.evp'
 PASS export-git (rc=0)
 PASS export-git-msg
 PASS export-git-frontier-file
@@ -94,7 +94,7 @@ PASS export-git-fsck-clean
 PASS neg-export-tampered-store (rc=24)
 PASS verify-proofs-omev02 (rc=0)
 PASS verify-proofs-omev02-zero-axioms
-PASS correspondence-manifest-77-of-77
+PASS correspondence-manifest-87-of-87
 PASS adv-author-spoof-nat (rc=0)
 PASS neg-adv-spoof-nat-kernel (rc=75)
 PASS neg-adv-inject-axiom-store (rc=85)
@@ -231,4 +231,39 @@ PASS crumb-pull-tcp (rc=0)
 PASS crumb-pull-tcp-msg
 PASS crumb-push-tcp-bit-exact
 PASS crumb-pull-tcp-bit-exact
-BAZINGA_GATE pass=232 fail=0
+PASS collider-init-store (rc=0)
+PASS collider-seal-ok (rc=0)
+PASS collider-seal-msg
+PASS collider-seal-exact-672B
+PASS collider-seal-sha256-match
+PASS collider-verify-capsule-no-x0 (rc=0)
+PASS collider-verify-capsule-no-x0-msg
+PASS collider-verify-capsule-with-x0 (rc=0)
+PASS collider-verify-capsule-with-x0-msg
+PASS collider-inspector-verify-capsule (rc=0)
+PASS collider-inspector-verify-capsule-pass-and-x0
+PASS neg-collider-tamper-1byte-body-zinga (rc=74)
+PASS neg-collider-tamper-1byte-body-inspector
+PASS neg-collider-tamper-1byte-hdr-zinga (rc=74)
+PASS neg-collider-wrong-x0 (rc=76)
+PASS neg-collider-seal-wrong-root (rc=74)
+PASS neg-collider-seal-wrong-root-no-file
+PASS neg-collider-seal-tampered-store (rc=24)
+PASS neg-collider-seal-tampered-store-no-file
+PASS collider-package-zenodo (rc=0)
+PASS collider-package-zenodo-msg
+PASS collider-package-zenodo-files-exact
+PASS collider-package-zenodo-metadata-jq
+PASS collider-package-zenodo-bundle-sha256
+PASS neg-collider-package-tampered-omp (rc=74)
+PASS neg-collider-package-tampered-omp-no-dir
+PASS collider-publish-dry-run-ok (rc=0)
+PASS collider-publish-dry-run-msg
+PASS neg-collider-publish-dry-run-tamper-sha (rc=74)
+PASS neg-collider-publish-dry-run-tamper-rehashed (rc=74)
+PASS neg-collider-publish-live-no-token (rc=78)
+PASS collider-core-binary-token-free
+PASS collider-parity-seal-aarch64 (rc=0)
+PASS collider-parity-seal-x86_64 (rc=0)
+PASS collider-cross-arch-672B-bit-exact-parity
+BAZINGA_GATE pass=268 fail=0

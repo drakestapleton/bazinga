@@ -13,4 +13,5 @@ zinga/zinga_crumb.om
 zinga/zinga_net.om
 zinga/zinga_udp.om
 zinga/zinga_export.om
+zinga/zinga_collider.om
 zinga/zinga_main.om

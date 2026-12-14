@@ -7,6 +7,6 @@ module_count = 1
 [[evp_module]]
 name = "BazingaProtocolLaw"
 file = "BazingaProtocolLaw.evp"
-sha256 = "e14dabf175aa2a13eebcefbbb222bbc55d77e3ca3643bb17b4d488eebfe3842d"
+sha256 = "b8679f759227adade7196cf62a86bc4cdd639ec152a41c1bba2828facf6c57e2"
 
-body_sha256 = "b763dbc275af40311723bf6011a614d424cc8d8103277b9ee14dad0691477e7d"
+body_sha256 = "8586fa1fec28562f9acac58ab4611e2ae1f057364a91bde45ed37436199feaf7"

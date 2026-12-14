@@ -29,6 +29,9 @@ text zg_c_has_gene "has-gene"
 text zg_c_craft_omqt "craft-omqt"
 text zg_c_craft_omqt_f "craft-omqt-funnel"
 text zg_c_crumb "crumb"
+text zg_c_collide_seal "collide-seal"
+text zg_c_verify_cap "verify-capsule"
+text zg_c_pkg_zenodo "package-zenodo"
 
 fn zg_cmd_eq a view uchar * n ulong b view uchar * to bool
 if ne n len b
@@ -143,6 +146,15 @@ ret zg_cmd_craft_omqt 1
 end
 if zg_cmd_eq cmd uc zg_c_crumb
 ret zb_cmd_crumb
+end
+if zg_cmd_eq cmd uc zg_c_collide_seal
+ret zc_cmd_collide_seal
+end
+if zg_cmd_eq cmd uc zg_c_verify_cap
+ret zc_cmd_verify_capsule
+end
+if zg_cmd_eq cmd uc zg_c_pkg_zenodo
+ret zc_cmd_package_zenodo
 end
 zg_err zg_e_usage
 ret 60

@@ -1,0 +1,61 @@
+# Bazinga Milestone 4 (Collider-in-Zinga) Verification & Cross-Arch Parity Receipt
+date_utc=2026-12-14T00:12:01Z
+execution_scope=CPU_ONLY
+live_zenodo_upload=NOT_RUN
+macos_host_execution=NOT_RUN
+
+## 1. omega-inspector scan --strict (all 14 om/zinga/*.om modules)
+om/zinga/zinga_collider.om -> {"tool":"omega-inspector","command":"scan","engine":"pnp","rc":0,"verdict":"CLEAN","functions":36,"edges":53,"max_regs":14,"reg_warn":2,"reg_over":0,"spill_regs":0,"param_over6":0,"decl_after_fn":0,"nested_new":0,"long_ident":0,"eager_bounds":7,"unbounded_while":0,"witt_xor_guard":0,"call_cycles":0,"zeon_retry_trap":0,"err16_syntax":0,"err11_ambig":0,"err9_params":0,"err25_target":0}
+om/zinga/zinga_crumb.om -> {"tool":"omega-inspector","command":"scan","engine":"pnp","rc":0,"verdict":"CLEAN","functions":127,"edges":243,"max_regs":13,"reg_warn":4,"reg_over":0,"spill_regs":0,"param_over6":0,"decl_after_fn":0,"nested_new":0,"long_ident":0,"eager_bounds":0,"unbounded_while":0,"witt_xor_guard":0,"call_cycles":0,"zeon_retry_trap":0,"err16_syntax":0,"err11_ambig":0,"err9_params":0,"err25_target":0}
+om/zinga/zinga_defs.om -> {"tool":"omega-inspector","command":"scan","engine":"pnp","rc":0,"verdict":"CLEAN","functions":0,"edges":0,"max_regs":0,"reg_warn":0,"reg_over":0,"spill_regs":0,"param_over6":0,"decl_after_fn":0,"nested_new":0,"long_ident":0,"eager_bounds":0,"unbounded_while":0,"witt_xor_guard":0,"call_cycles":0,"zeon_retry_trap":0,"err16_syntax":0,"err11_ambig":0,"err9_params":0,"err25_target":0}
+om/zinga/zinga_derive.om -> {"tool":"omega-inspector","command":"scan","engine":"pnp","rc":0,"verdict":"CLEAN","functions":17,"edges":13,"max_regs":12,"reg_warn":1,"reg_over":0,"spill_regs":0,"param_over6":0,"decl_after_fn":0,"nested_new":0,"long_ident":0,"eager_bounds":1,"unbounded_while":0,"witt_xor_guard":0,"call_cycles":0,"zeon_retry_trap":0,"err16_syntax":0,"err11_ambig":0,"err9_params":0,"err25_target":0}
+om/zinga/zinga_export.om -> {"tool":"omega-inspector","command":"scan","engine":"pnp","rc":0,"verdict":"CLEAN","functions":6,"edges":6,"max_regs":13,"reg_warn":1,"reg_over":0,"spill_regs":0,"param_over6":0,"decl_after_fn":0,"nested_new":0,"long_ident":0,"eager_bounds":0,"unbounded_while":0,"witt_xor_guard":0,"call_cycles":0,"zeon_retry_trap":0,"err16_syntax":0,"err11_ambig":0,"err9_params":0,"err25_target":0}
+om/zinga/zinga_io.om -> {"tool":"omega-inspector","command":"scan","engine":"pnp","rc":0,"verdict":"CLEAN","functions":41,"edges":14,"max_regs":12,"reg_warn":2,"reg_over":0,"spill_regs":0,"param_over6":0,"decl_after_fn":0,"nested_new":0,"long_ident":0,"eager_bounds":4,"unbounded_while":0,"witt_xor_guard":0,"call_cycles":0,"zeon_retry_trap":0,"err16_syntax":0,"err11_ambig":0,"err9_params":0,"err25_target":0}
+om/zinga/zinga_lattice.om -> {"tool":"omega-inspector","command":"scan","engine":"pnp","rc":0,"verdict":"CLEAN","functions":50,"edges":70,"max_regs":15,"reg_warn":10,"reg_over":0,"spill_regs":0,"param_over6":0,"decl_after_fn":0,"nested_new":0,"long_ident":0,"eager_bounds":6,"unbounded_while":0,"witt_xor_guard":0,"call_cycles":0,"zeon_retry_trap":0,"err16_syntax":0,"err11_ambig":0,"err9_params":0,"err25_target":0}
+om/zinga/zinga_main.om -> {"tool":"omega-inspector","command":"scan","engine":"pnp","rc":0,"verdict":"CLEAN","functions":2,"edges":1,"max_regs":6,"reg_warn":0,"reg_over":0,"spill_regs":0,"param_over6":0,"decl_after_fn":0,"nested_new":0,"long_ident":0,"eager_bounds":0,"unbounded_while":0,"witt_xor_guard":0,"call_cycles":0,"zeon_retry_trap":0,"err16_syntax":0,"err11_ambig":0,"err9_params":0,"err25_target":0}
+om/zinga/zinga_merge.om -> {"tool":"omega-inspector","command":"scan","engine":"pnp","rc":0,"verdict":"CLEAN","functions":20,"edges":35,"max_regs":9,"reg_warn":0,"reg_over":0,"spill_regs":0,"param_over6":0,"decl_after_fn":0,"nested_new":0,"long_ident":0,"eager_bounds":0,"unbounded_while":0,"witt_xor_guard":0,"call_cycles":0,"zeon_retry_trap":0,"err16_syntax":0,"err11_ambig":0,"err9_params":0,"err25_target":0}
+om/zinga/zinga_net.om -> {"tool":"omega-inspector","command":"scan","engine":"pnp","rc":0,"verdict":"CLEAN","functions":46,"edges":99,"max_regs":15,"reg_warn":5,"reg_over":0,"spill_regs":0,"param_over6":0,"decl_after_fn":0,"nested_new":0,"long_ident":0,"eager_bounds":0,"unbounded_while":0,"witt_xor_guard":0,"call_cycles":0,"zeon_retry_trap":0,"err16_syntax":0,"err11_ambig":0,"err9_params":0,"err25_target":0}
+om/zinga/zinga_plat_linux.om -> {"tool":"omega-inspector","command":"scan","engine":"pnp","rc":0,"verdict":"CLEAN","functions":69,"edges":19,"max_regs":15,"reg_warn":4,"reg_over":0,"spill_regs":0,"param_over6":0,"decl_after_fn":0,"nested_new":0,"long_ident":0,"eager_bounds":5,"unbounded_while":0,"witt_xor_guard":0,"call_cycles":0,"zeon_retry_trap":0,"err16_syntax":0,"err11_ambig":0,"err9_params":0,"err25_target":0}
+om/zinga/zinga_plat_macos.om -> {"tool":"omega-inspector","command":"scan","engine":"pnp","rc":0,"verdict":"CLEAN","functions":89,"edges":160,"max_regs":12,"reg_warn":3,"reg_over":0,"spill_regs":0,"param_over6":0,"decl_after_fn":0,"nested_new":0,"long_ident":0,"eager_bounds":9,"unbounded_while":0,"witt_xor_guard":0,"call_cycles":0,"zeon_retry_trap":0,"err16_syntax":0,"err11_ambig":0,"err9_params":0,"err25_target":0}
+om/zinga/zinga_store.om -> {"tool":"omega-inspector","command":"scan","engine":"pnp","rc":0,"verdict":"CLEAN","functions":59,"edges":86,"max_regs":14,"reg_warn":7,"reg_over":0,"spill_regs":0,"param_over6":0,"decl_after_fn":0,"nested_new":0,"long_ident":0,"eager_bounds":7,"unbounded_while":0,"witt_xor_guard":0,"call_cycles":0,"zeon_retry_trap":0,"err16_syntax":0,"err11_ambig":0,"err9_params":0,"err25_target":0}
+om/zinga/zinga_udp.om -> {"tool":"omega-inspector","command":"scan","engine":"pnp","rc":0,"verdict":"CLEAN","functions":47,"edges":100,"max_regs":15,"reg_warn":11,"reg_over":0,"spill_regs":0,"param_over6":0,"decl_after_fn":0,"nested_new":0,"long_ident":0,"eager_bounds":13,"unbounded_while":0,"witt_xor_guard":0,"call_cycles":0,"zeon_retry_trap":0,"err16_syntax":0,"err11_ambig":0,"err9_params":0,"err25_target":0}
+inspector_summary=14/14 CLEAN
+
+## 2. Standalone OMEV02 Proof Slab & Manifest Audit
+OMEV02_KERNEL_V2_PASS profile=1 decls=566 slab_merkle_root=96c164bcd4b203dbe26802ccf1bf5bd68b1511e913b22150fbb74a7edcbed989 payload_sha256=60a0023a66330b20dff6da1bbd1057a16cb200fe99e154162005175aa610bcfc kernel_sha256=a660e71cdff2f96a90afdcac826ab643e9eb45d270e970b9facb5808020f60dc io_mode=mapnew axiom_mask=0 declared_axioms=NONE
+OMEV02_KERNEL_V2_PASS profile=1 decls=566 slab_merkle_root=96c164bcd4b203dbe26802ccf1bf5bd68b1511e913b22150fbb74a7edcbed989 payload_sha256=60a0023a66330b20dff6da1bbd1057a16cb200fe99e154162005175aa610bcfc kernel_sha256=a660e71cdff2f96a90afdcac826ab643e9eb45d270e970b9facb5808020f60dc io_mode=mapnew axiom_mask=0 declared_axioms=NONE
+ZINGA_EVP_MANIFEST_OK modules=1 body_sha256=8586fa1fec28562f9acac58ab4611e2ae1f057364a91bde45ed37436199feaf7
+correspondence_manifest ok=87 bad=0
+
+## 3. Cross-Arch 672-Byte OMSC01 Capsule Parity (aarch64 vs qemu-x86_64)
+aarch64_collide_seal:
+ZINGA_COLLIDE_SEAL_OK x0=0x1afcec202763feae omp_sha256=15f0cc512da7b9e4e70dcf90ec7927ae719c7c4ad1d5a03473c35028a4496416 frontier=b5f29d78dcff96ed9a644f42da2d86928b224b3a615afe57da4a9581f4482c35 bytes=672
+qemu_x86_64_collide_seal:
+ZINGA_COLLIDE_SEAL_OK x0=0x1afcec202763feae omp_sha256=15f0cc512da7b9e4e70dcf90ec7927ae719c7c4ad1d5a03473c35028a4496416 frontier=b5f29d78dcff96ed9a644f42da2d86928b224b3a615afe57da4a9581f4482c35 bytes=672
+arm64_omp_bytes=672 arm64_omp_sha256=15f0cc512da7b9e4e70dcf90ec7927ae719c7c4ad1d5a03473c35028a4496416
+x86_omp_bytes=672 x86_omp_sha256=15f0cc512da7b9e4e70dcf90ec7927ae719c7c4ad1d5a03473c35028a4496416
+cross_arch_capsule_parity=BIT_EXACT_MATCH
+zinga_verify_capsule:
+ZINGA_CAPSULE_OK x0=0x1afcec202763feae omp_sha256=15f0cc512da7b9e4e70dcf90ec7927ae719c7c4ad1d5a03473c35028a4496416 bytes=672
+omega_inspector_verify_capsule:
+{"tool":"omega-inspector","command":"verify-capsule","rc":0,"verdict":"PASS","omh08_x0":"0x1afcec202763feae","root_digest":"0xa5ea345431fe3b00"}
+
+## 4. Deterministic Zenodo Archival Bundle & Separate Opt-In Outer Publish Leaf
+ZINGA_ZENODO_BUNDLE_OK dir=<TMP>/bundle_arm64 bundle_sha256=44a175db8edd6fdf6bf9fa77037e9d25c00b00c687352efd3e059b781e9b35e8 x0=0x1afcec202763feae
+ZINGA_ZENODO_BUNDLE_OK dir=<TMP>/bundle_x86 bundle_sha256=44a175db8edd6fdf6bf9fa77037e9d25c00b00c687352efd3e059b781e9b35e8 x0=0x1afcec202763feae
+cross_arch_zenodo_bundle_parity=BIT_EXACT_MATCH
+bundle_sha256_check:
+capsule.omp: OK
+evid.manifest: OK
+zenodo.metadata.json: OK
+outer_publish_dry_run:
+ZINGA_ZENODO_DRY_RUN_OK x0=0x1afcec202763feae bundle_sha256=44a175db8edd6fdf6bf9fa77037e9d25c00b00c687352efd3e059b781e9b35e8 token=ABSENT dir=<TMP>/bundle_arm64
+outer_publish_live_without_token_rc=78 (expected=78)
+
+## 5. Core Binary Hygiene & Build Hashes
+bin/zinga token_or_zenodo_api_strings=0
+bin/zinga-x86_64 token_or_zenodo_api_strings=0
+bin/zinga-macos token_or_zenodo_api_strings=0
+19f238b06fd9d6576d110e97ccd912797d6137540ff8b9ccc0e64aabc6137e1b  zinga
+0b2c9d3e41651c327d1c9c361ff3a418b81ad471973545a899d699cdb6f8201d  zinga-macos
+953f3da56deba1fca9a65078e34d590118a8a461631fbe62af78238cd927645b  zinga-x86_64

@@ -1,0 +1,944 @@
+note zinga_collider.om: Native Pure-OM-2 Collider-in-Zinga (672-byte OMSC01 capsule seal/verify + deterministic Zenodo archival bundle).
+note 100% token-free, zero-WAN-HTTPS, deterministic Goldilocks GF(2^64 - 2^32 + 1) 10-stage collider chain.
+note Wire-compatible with ~/.local/bin/omega-inspector verify-capsule.
+
+const ZC_GF_P      ulong 18446744069414584321
+const ZC_GF_EPS    ulong 4294967295
+const ZC_GF_P1     ulong 2611923443488327891
+const ZC_GENESIS_H ulong 5714315050239459328
+const ZC_SMIX_C0   ulong 11400714819323198485
+const ZC_SMIX_C1   ulong 13787848793156543929
+const ZC_SMIX_C2   ulong 10723151780598845931
+const ZC_CAP_LEN   ulong 672
+const ZC_HDR_LEN   ulong 32
+const ZC_FRAME_LEN ulong 64
+const ZC_STAGES    ulong 10
+const ZC_ENG_EVID  ulong 2
+
+global zc_cap      uchar 672
+global zc_fr       uchar 32
+global zc_root     uchar 32
+global zc_slab_sha uchar 32
+global zc_mf_sha   uchar 32
+global zc_omp_sha  uchar 32
+global zc_meta_sha uchar 32
+global zc_bnd_sha  uchar 32
+global zc_stat     ulong 4
+global zc_outdir   uchar 4096
+global zc_outdir_l ulong 1
+global zc_title    uchar 512
+global zc_title_l  ulong 1
+global zc_author   uchar 256
+global zc_author_l ulong 1
+global zc_cdoi     uchar 256
+global zc_cdoi_l   ulong 1
+
+text zc_t_magic    "OMSC01"
+text zc_e_proof    "REFUSED: standalone evidentia_kernel_v2 proof verification failed"
+text zc_e_mf       "REFUSED: evid.manifest missing, empty, or unreadable"
+text zc_e_cap      "REFUSED: OMSC01 capsule invalid, truncated, or tampered"
+text zc_e_x0       "REFUSED: OMSC01 capsule x0 mismatch or malformed expected_x0_hex"
+text zc_e_meta     "REFUSED: invalid metadata text (empty, too long, or control char)"
+text zc_e_rb       "REFUSED: Zenodo bundle post-write readback SHA-256 verification failed"
+
+text zc_m_seal1    "ZINGA_COLLIDE_SEAL_OK x0=0x"
+text zc_m_sha      " omp_sha256="
+text zc_m_fr       " frontier="
+text zc_m_b672     " bytes=672\n"
+text zc_m_vcap1    "ZINGA_CAPSULE_OK x0=0x"
+text zc_m_zen1     "ZINGA_ZENODO_BUNDLE_OK dir="
+text zc_m_bsha     " bundle_sha256="
+text zc_m_x0       " x0=0x"
+
+text zc_f_cap      "/capsule.omp"
+text zc_f_mf       "/evid.manifest"
+text zc_f_meta     "/zenodo.metadata.json"
+text zc_f_sums     "/bundle.sha256"
+text zc_s_cap      "  capsule.omp\n"
+text zc_s_mf       "  evid.manifest\n"
+text zc_s_meta     "  zenodo.metadata.json\n"
+
+text zc_j_01 "{\n  \"metadata\": {\n    \"upload_type\": \"software\",\n    \"title\": \""
+text zc_j_02 "\",\n    \"creators\": [\n      {\n        \"name\": \""
+text zc_j_03 "\",\n        \"orcid\": \"0009-0002-6890-7111\"\n      }\n    ],\n    \"access_right\": \"open\",\n    \"license\": \"Apache-2.0\",\n    \"prereserve_doi\": true,\n    \"description\": \"Proof-carrying Bazinga OMSC01 archival bundle. capsule_x0=0x"
+text zc_j_04 " capsule_sha256="
+text zc_j_05 " frontier_sha256="
+text zc_j_06 " evid_manifest_sha256="
+text zc_j_07 " proof_engine=EVIDENTIA_61ED15D6_ZERO_AXIOM\",\n    \"keywords\": [\n      \"Bazinga\",\n      \"Pure Omega\",\n      \"OMSC01\",\n      \"OMEV02\",\n      \"Evidentia\"\n    ],\n    \"notes\": \"capsule_x0=0x"
+text zc_j_08 "; zero_trackers=true\"\n  },\n  \"bazinga_bundle\": {\n    \"capsule_file\": \"capsule.omp\",\n    \"capsule_bytes\": 672,\n    \"capsule_x0\": \"0x"
+text zc_j_09 "\",\n    \"capsule_root\": \"0x"
+text zc_j_10 "\",\n    \"capsule_sha256\": \""
+text zc_j_11 "\",\n    \"frontier_sha256\": \""
+text zc_j_12 "\",\n    \"evid_manifest_file\": \"evid.manifest\",\n    \"evid_manifest_sha256\": \""
+text zc_j_13 "\",\n    \"proof_engine\": \"EVIDENTIA_61ED15D6_ZERO_AXIOM\""
+text zc_j_14 ",\n    \"concept_doi\": \""
+text zc_j_15 "\"\n  }\n}\n"
+text zc_j_16 "\n  }\n}\n"
+
+note --- Exact Goldilocks prime field F_p (p = 2^64 - 2^32 + 1) & SplitMix64 ---
+fn zc_gf_norm x ulong to ulong
+  if ge x ZC_GF_P
+    ret sub x ZC_GF_P
+  end
+  ret x
+end
+
+fn zc_gf_add a ulong b ulong to ulong
+  aa = zc_gf_norm a
+  bb = zc_gf_norm b
+  s = add aa bb
+  if lt s aa
+    ret zc_gf_norm add s ZC_GF_EPS
+  end
+  ret zc_gf_norm s
+end
+
+fn zc_gf_mul a ulong b ulong to ulong
+  aa = zc_gf_norm a
+  bb = zc_gf_norm b
+  p0 = mul and aa ZC_GF_EPS and bb ZC_GF_EPS
+  p1 = mul and aa ZC_GF_EPS shr bb 32
+  p2 = mul shr aa 32 and bb ZC_GF_EPS
+  m_lo = add and p1 ZC_GF_EPS and p2 ZC_GF_EPS
+  m_hi = add add shr p1 32 shr p2 32 shr m_lo 32
+  lo = add p0 shl and m_lo ZC_GF_EPS 32
+  hi = add mul shr aa 32 shr bb 32 m_hi
+  if lt lo p0
+    hi = add hi 1
+  end
+  hi_lo = and hi ZC_GF_EPS
+  hi_hi = shr hi 32
+  r1 = lo
+  if lt r1 hi_hi
+    r1 = add sub r1 hi_hi ZC_GF_P
+  else
+    r1 = sub r1 hi_hi
+  end
+  ret zc_gf_add zc_gf_norm r1 mul hi_lo ZC_GF_EPS
+end
+
+fn zc_smix64 a ulong b ulong to ulong
+  z = xor a add b ZC_SMIX_C0
+  z = mul xor z shr z 30 ZC_SMIX_C1
+  z = mul xor z shr z 27 ZC_SMIX_C2
+  ret xor z shr z 31
+end
+
+note --- Little-endian codecs on zc_cap and 32-byte digests ---
+fn zc_cap_put32 off ulong v ulong to void
+  for i ulong 4
+    put zc_cap add off i uchar and shr v mul i 8 255
+  end
+end
+
+fn zc_cap_put64 off ulong v ulong to void
+  for i ulong 8
+    put zc_cap add off i uchar and shr v mul i 8 255
+  end
+end
+
+fn zc_cap_get32 off ulong to ulong
+  acc = ulong 0
+  for i ulong 4
+    acc = or acc shl ulong get zc_cap add off i mul i 8
+  end
+  ret acc
+end
+
+fn zc_cap_get64 off ulong to ulong
+  acc = ulong 0
+  for i ulong 8
+    acc = or acc shl ulong get zc_cap add off i mul i 8
+  end
+  ret acc
+end
+
+fn zc_u64_le_dig kind ulong off ulong to ulong
+  acc = ulong 0
+  for i ulong 8
+    b = ulong 0
+    if eq kind 0
+      b = ulong get zc_fr add off i
+    else
+      if eq kind 1
+        b = ulong get zc_root add off i
+      else
+        if eq kind 2
+          b = ulong get zc_mf_sha add off i
+        else
+          b = ulong get zc_slab_sha add off i
+        end
+      end
+    end
+    acc = or acc shl b mul i 8
+  end
+  ret acc
+end
+
+fn zc_frame_hash off ulong to ulong
+  h = zc_smix64 zc_cap_get64 off zc_cap_get64 add off 8
+  for i ulong 5
+    h = zc_smix64 h zc_cap_get64 add off mul add i 2 8
+  end
+  ret h
+end
+
+fn zc_ohex64 v ulong to void
+  for i ulong 16
+    sh = mul sub 15 i 4
+    nib = and shr v sh 15
+    zg_ob sh_hexd uint nib
+  end
+end
+
+fn zc_sha_cap to void
+  for i ulong ZC_CAP_LEN
+    put sh_dat i get zc_cap i
+  end
+  sh_all ZC_CAP_LEN
+  for j ulong 32
+    put zc_omp_sha j get sh_dig j
+  end
+end
+
+note --- OMSC01 672-byte 10-stage collider builder ---
+fn zc_stage_obs s ulong mf_len ulong slab_len ulong is_hi ulong to ulong
+  if lt s 8
+    kind = div s 2
+    half = rem s 2
+    off = add mul half 16 mul is_hi 8
+    ret zc_u64_le_dig kind off
+  end
+  if eq s 8
+    if eq is_hi 0
+      ret ZC_ENG_EVID
+    end
+    ret slab_len
+  end
+  if eq is_hi 0
+    ret mf_len
+  end
+  ret or shl get zc_stat 0 32 and get zc_stat 1 4294967295
+end
+
+fn zc_stage_met s ulong to ulong
+  ev = ulong 12
+  if eq s 0
+    ev = 0
+  end
+  if eq s 1
+    ev = 6
+  end
+  nc = ulong 0
+  if ge s 6
+    nc = 6
+  end
+  gb = sub shl ulong 1 add s 1 1
+  ret or or shl ulong 6 48 shl ev 32 or shl nc 16 gb
+end
+
+fn zc_build_capsule mf_len ulong slab_len ulong to void
+  for z ulong ZC_CAP_LEN
+    put zc_cap z 0
+  end
+  for m ulong 6
+    put zc_cap m get zc_t_magic m
+  end
+  put zc_cap 6 1
+  put zc_cap 7 0
+  zc_cap_put32 8 31
+  zc_cap_put32 12 1023
+  prev = ZC_GENESIS_H
+  x0 = ulong 1
+  for s ulong ZC_STAGES
+    off = add ZC_HDR_LEN mul s ZC_FRAME_LEN
+    o_lo = zc_stage_obs s mf_len slab_len 0
+    o_hi = zc_stage_obs s mf_len slab_len 1
+    pm = ulong 1
+    if ge s 8
+      pm = or shl ZC_ENG_EVID 56 or shl ulong 1 32 1
+    end
+    zc_cap_put64 off s
+    zc_cap_put64 add off 8 prev
+    zc_cap_put64 add off 16 add s 1
+    zc_cap_put64 add off 24 zc_stage_met s
+    zc_cap_put64 add off 32 o_lo
+    zc_cap_put64 add off 40 o_hi
+    zc_cap_put64 add off 48 pm
+    fh = zc_frame_hash off
+    zc_cap_put64 add off 56 fh
+    x0 = zc_gf_add zc_gf_mul x0 ZC_GF_P1 zc_gf_add o_lo o_hi
+    prev = fh
+  end
+  zc_cap_put64 16 x0
+  zc_cap_put64 24 prev
+end
+
+note --- OMSC01 672-byte fail-closed verifier (100% 1-bit tamper sensitive + omega-inspector compatible) ---
+fn zc_verify_stage s ulong prev ulong to ulong
+  off = add ZC_HDR_LEN mul s ZC_FRAME_LEN
+  if ne zc_cap_get64 off s
+    ret 62
+  end
+  if ne zc_cap_get64 add off 8 prev
+    ret 65
+  end
+  if ne zc_cap_get64 add off 16 add s 1
+    ret 62
+  end
+  if ne zc_cap_get64 add off 56 zc_frame_hash off
+    ret 61
+  end
+  if eq s 6
+    met = zc_cap_get64 add off 24
+    cl = and shr met 48 65535
+    nc = and shr met 16 65535
+    if or eq nc 0 lt nc cl
+      ret 63
+    end
+  end
+  if eq s 8
+    lm = zc_cap_get64 add off 48
+    if eq shr lm 32 0
+      ret 64
+    end
+    if or ne and shr lm 16 65535 0 ne and shr lm 8 255 0
+      ret 64
+    end
+    if ne and lm 255 1
+      ret 64
+    end
+  end
+  ret 0
+end
+
+fn zc_verify_cap_mem to ulong
+  for i ulong 6
+    if ne get zc_cap i get zc_t_magic i
+      ret 61
+    end
+  end
+  if or ne get zc_cap 6 1 ne get zc_cap 7 0
+    ret 61
+  end
+  fl = zc_cap_get32 8
+  if eq and fl 16 0
+    ret 66
+  end
+  if ne fl 31
+    ret 61
+  end
+  if ne zc_cap_get32 12 1023
+    ret 62
+  end
+  prev = ZC_GENESIS_H
+  x0 = ulong 1
+  for s ulong ZC_STAGES
+    rc = zc_verify_stage s prev
+    if ne rc 0
+      ret rc
+    end
+    off = add ZC_HDR_LEN mul s ZC_FRAME_LEN
+    x0 = zc_gf_add zc_gf_mul x0 ZC_GF_P1 zc_gf_add zc_cap_get64 add off 32 zc_cap_get64 add off 40
+    prev = zc_cap_get64 add off 56
+  end
+  if or ne zc_cap_get64 16 x0 ne zc_cap_get64 24 prev
+    ret 61
+  end
+  ret 0
+end
+
+fn zc_parse_hex64_arg idx ulong dst edit ulong 1 to bool
+  tmp = new uchar 64 0
+  n = zp_argread idx tmp 64
+  off = ulong 0
+  if eq n 18
+    if and eq get tmp 0 48 or eq get tmp 1 120 eq get tmp 1 88
+      off = 2
+    else
+      ret false
+    end
+  else
+    if ne n 16
+      ret false
+    end
+  end
+  v = ulong 0
+  for i ulong 16
+    nib = zg_hex_nibble get tmp add off i
+    if lt nib 0
+      ret false
+    end
+    v = or shl v 4 ulong nib
+  end
+  put dst 0 v
+  ret true
+end
+
+note --- Subcommand 1: collide-seal ---
+fn zc_run_evid_kernel rhex view uchar 64 to bool
+  zg_pkt_reset
+  zg_pkt_push_p1
+  zg_pkt_push zg_vp_f_ver
+  zg_pkt_push_p3
+  zg_pkt_push zg_vp_f_noax
+  zg_pkt_push zg_vp_f_root
+  zg_pkt_push rhex
+  zg_env_reset
+  zg_env_push zg_t_epath
+  ret zp_run_pkt
+end
+
+fn zc_verify_readback_cap to bool
+  n = zg_load_p2
+  if ne n long ZC_CAP_LEN
+    ret false
+  end
+  for i ulong ZC_CAP_LEN
+    if ne get zg_buf i get zc_cap i
+      ret false
+    end
+  end
+  ret true
+end
+
+fn zc_emit_seal_ok to void
+  fr = new uchar 32 0
+  os = new uchar 32 0
+  for i ulong 32
+    put fr i get zc_fr i
+    put os i get zc_omp_sha i
+  end
+  put zg_on 0 0
+  zg_ot zc_m_seal1
+  zc_ohex64 zc_cap_get64 16
+  zg_ot zc_m_sha
+  zg_ohex32 os
+  zg_ot zc_m_fr
+  zg_ohex32 fr
+  zg_ot zc_m_b672
+  zg_oflush 1
+end
+
+fn zc_prep_proof_and_slab rhex edit uchar 64 slab_out edit ulong 1 to int
+  rt = new uchar 32 0
+  hl = zp_argread 5 rhex 64
+  if ne hl 64
+    zg_err zg_e_vp_hex
+    ret 69
+  end
+  if not zg_vp_is_lhex64 rhex 64
+    zg_err zg_e_vp_hex
+    ret 69
+  end
+  if not zg_parse_hex32_str rhex 0 64 rt
+    zg_err zg_e_vp_hex
+    ret 69
+  end
+  for ri ulong 32
+    put zc_root ri get rt ri
+  end
+  kl = zp_argread_p1 3 4095
+  if or le kl 0 ge kl 4095
+    zg_err zg_e_usage
+    ret 60
+  end
+  put zg_p1l 0 ulong kl
+  zg_vp_copy_p1_to_p2
+  if or not zp_exists_p2 zp_dir_exists_p2
+    zg_err zg_e_vp_kbin
+    ret 62
+  end
+  sl = zp_argread_p3 4 4095
+  if or le sl 0 ge sl 4095
+    zg_err zg_e_usage
+    ret 60
+  end
+  put zg_p3l 0 ulong sl
+  zg_vp_copy_p3_to_p2
+  if not zg_vp_check_slab_p2
+    zg_err zg_e_vp_slab
+    ret 74
+  end
+  sbn = zg_load_p2
+  if lt sbn 128
+    zg_err zg_e_vp_slab
+    ret 74
+  end
+  zg_sha_buf ulong sbn
+  for j ulong 32
+    put zc_slab_sha j get sh_dig j
+  end
+  put slab_out 0 ulong sbn
+  if not zc_run_evid_kernel rhex
+    zg_err zc_e_proof
+    ret 74
+  end
+  ret 0
+end
+
+fn zc_write_cap_p2 to bool
+  cb = new uchar 672 0
+  for i ulong ZC_CAP_LEN
+    put cb i get zc_cap i
+  end
+  ret zg_write_p2_raw cb ZC_CAP_LEN 420
+end
+
+fn zc_cmd_collide_seal to int
+  rhex = new uchar 64 0
+  sl_len = new ulong 1 0
+  if ne zp_argc 8
+    zg_err zg_e_usage
+    ret 60
+  end
+  pl = zg_arg_p1 2
+  rc = zg_replay 1
+  if ne rc 0
+    ret int rc
+  end
+  for i ulong 32
+    put zc_fr i get zg_prev i
+  end
+  for k ulong 4
+    put zc_stat k get zg_stat k
+  end
+  prc = zc_prep_proof_and_slab rhex sl_len
+  if ne prc 0
+    ret prc
+  end
+  plm = zg_arg_p2 6
+  if zp_dir_exists_p2
+    zg_err zc_e_mf
+    ret 62
+  end
+  ml = zg_load_p2
+  if le ml 0
+    zg_err zc_e_mf
+    ret 62
+  end
+  zg_sha_buf ulong ml
+  for m ulong 32
+    put zc_mf_sha m get sh_dig m
+  end
+  zc_build_capsule ulong ml get sl_len 0
+  if ne zc_verify_cap_mem 0
+    zg_err zc_e_cap
+    ret 74
+  end
+  zc_sha_cap
+  plo = zg_arg_p2 7
+  if not zc_write_cap_p2
+    zg_err zg_e_io
+    ret 66
+  end
+  if not zc_verify_readback_cap
+    zg_err zg_e_io
+    ret 66
+  end
+  zc_emit_seal_ok
+  ret 0
+end
+
+note --- Subcommand 2: verify-capsule ---
+fn zc_cmd_verify_capsule to int
+  ex0 = new ulong 1 0
+  os = new uchar 32 0
+  ac = zp_argc
+  if and ne ac 3 ne ac 4
+    zg_err zg_e_usage
+    ret 60
+  end
+  has_x0 = ulong 0
+  if eq ac 4
+    if not zc_parse_hex64_arg 3 ex0
+      zg_err zc_e_x0
+      ret 76
+    end
+    has_x0 = 1
+  end
+  pl = zg_arg_p2 2
+  if zp_dir_exists_p2
+    zg_err zg_e_io
+    ret 62
+  end
+  n = zg_load_p2
+  if lt n 0
+    zg_err zg_e_io
+    ret 62
+  end
+  if ne n long ZC_CAP_LEN
+    zg_err zc_e_cap
+    ret 74
+  end
+  for i ulong ZC_CAP_LEN
+    put zc_cap i get zg_buf i
+  end
+  if ne zc_verify_cap_mem 0
+    zg_err zc_e_cap
+    ret 74
+  end
+  x0 = zc_cap_get64 16
+  if and eq has_x0 1 ne x0 get ex0 0
+    zg_err zc_e_x0
+    ret 76
+  end
+  zc_sha_cap
+  for j ulong 32
+    put os j get zc_omp_sha j
+  end
+  put zg_on 0 0
+  zg_ot zc_m_vcap1
+  zc_ohex64 x0
+  zg_ot zc_m_sha
+  zg_ohex32 os
+  zg_ot zc_m_b672
+  zg_oflush 1
+  ret 0
+end
+
+note --- Subcommand 3: package-zenodo ---
+fn zc_check_meta_str buf view uchar * n ulong to bool
+  if eq n 0
+    ret false
+  end
+  for i ulong n bound 512
+    c = get buf i
+    if or lt c 32 eq c 127
+      ret false
+    end
+  end
+  ret true
+end
+
+fn zc_emit_json_esc kind ulong n ulong to void
+  for i ulong n bound 512
+    c = uchar 0
+    if eq kind 0
+      c = get zc_title i
+    else
+      if eq kind 1
+        c = get zc_author i
+      else
+        c = get zc_cdoi i
+      end
+    end
+    if or eq c 34 eq c 92
+      zg_ob 92
+    end
+    zg_ob c
+  end
+end
+
+fn zc_join_out suf view uchar * to bool
+  ol = get zc_outdir_l 0
+  sl = len suf
+  if gt add ol sl 4095
+    ret false
+  end
+  for i ulong ol bound 4096
+    put zg_p2 i get zc_outdir i
+  end
+  for j ulong sl bound 64
+    put zg_p2 add ol j get suf j
+  end
+  put zg_p2l 0 add ol sl
+  ret true
+end
+
+fn zc_load_meta_str idx ulong kind ulong cap ulong to bool
+  tmp = new uchar 512 0
+  n = zp_argread idx tmp cap
+  if or le n 0 ge n long cap
+    ret false
+  end
+  un = ulong n
+  if not zc_check_meta_str tmp un
+    ret false
+  end
+  for i ulong un bound 512
+    if eq kind 0
+      put zc_title i get tmp i
+    else
+      if eq kind 1
+        put zc_author i get tmp i
+      else
+        put zc_cdoi i get tmp i
+      end
+    end
+  end
+  if eq kind 0
+    put zc_title_l 0 un
+  else
+    if eq kind 1
+      put zc_author_l 0 un
+    else
+      put zc_cdoi_l 0 un
+    end
+  end
+  ret true
+end
+
+fn zc_load_meta_args ac ulong to bool
+  od = new uchar 4096 0
+  ol = zp_argread 5 od 4095
+  if or le ol 0 ge ol 4095
+    ret false
+  end
+  uol = ulong ol
+  while and gt uol 1 eq get od sub uol 1 47 bound 4096
+    uol = sub uol 1
+  end
+  for i ulong uol bound 4096
+    put zc_outdir i get od i
+  end
+  put zc_outdir_l 0 uol
+  if not zc_load_meta_str 6 0 511
+    ret false
+  end
+  if not zc_load_meta_str 7 1 255
+    ret false
+  end
+  put zc_cdoi_l 0 0
+  if eq ac 9
+    if not zc_load_meta_str 8 2 255
+      ret false
+    end
+  end
+  ret true
+end
+
+fn zc_emit_meta_json to void
+  os = new uchar 32 0
+  fr = new uchar 32 0
+  ms = new uchar 32 0
+  for i ulong 32
+    put os i get zc_omp_sha i
+    put fr i get zc_fr i
+    put ms i get zc_mf_sha i
+  end
+  x0 = zc_cap_get64 16
+  rt = zc_cap_get64 24
+  put zg_on 0 0
+  zg_ot zc_j_01
+  zc_emit_json_esc 0 get zc_title_l 0
+  zg_ot zc_j_02
+  zc_emit_json_esc 1 get zc_author_l 0
+  zg_ot zc_j_03
+  zc_ohex64 x0
+  zg_ot zc_j_04
+  zg_ohex32 os
+  zg_ot zc_j_05
+  zg_ohex32 fr
+  zg_ot zc_j_06
+  zg_ohex32 ms
+  zg_ot zc_j_07
+  zc_ohex64 x0
+  zg_ot zc_j_04
+  zg_ohex32 os
+  zg_ot zc_j_05
+  zg_ohex32 fr
+  zg_ot zc_j_06
+  zg_ohex32 ms
+  zg_ot zc_j_08
+  zc_ohex64 x0
+  zg_ot zc_j_09
+  zc_ohex64 rt
+  zg_ot zc_j_10
+  zg_ohex32 os
+  zg_ot zc_j_11
+  zg_ohex32 fr
+  zg_ot zc_j_12
+  zg_ohex32 ms
+  zg_ot zc_j_13
+  if gt get zc_cdoi_l 0 0
+    zg_ot zc_j_14
+    zc_emit_json_esc 2 get zc_cdoi_l 0
+    zg_ot zc_j_15
+  else
+    zg_ot zc_j_16
+  end
+end
+
+fn zc_emit_bundle_sums to void
+  os = new uchar 32 0
+  ms = new uchar 32 0
+  js = new uchar 32 0
+  for i ulong 32
+    put os i get zc_omp_sha i
+    put ms i get zc_mf_sha i
+    put js i get zc_meta_sha i
+  end
+  put zg_on 0 0
+  zg_ohex32 os
+  zg_ot zc_s_cap
+  zg_ohex32 ms
+  zg_ot zc_s_mf
+  zg_ohex32 js
+  zg_ot zc_s_meta
+end
+
+fn zc_readback_sha_eq suf view uchar * want view uchar 32 req_len long to bool
+  got = new uchar 32 0
+  if not zc_join_out suf
+    ret false
+  end
+  n = zg_load_p2
+  if le n 0
+    ret false
+  end
+  if and ge req_len 0 ne n req_len
+    ret false
+  end
+  zg_sha_buf ulong n
+  for i ulong 32
+    put got i get sh_dig i
+  end
+  ret zg_eq32 got want
+end
+
+fn zc_write_and_verify_bundle mf_len ulong to int
+  os = new uchar 32 0
+  ms = new uchar 32 0
+  js = new uchar 32 0
+  bs = new uchar 32 0
+  ol = get zc_outdir_l 0
+  for i ulong ol bound 4096
+    put zg_p2 i get zc_outdir i
+  end
+  put zg_p2l 0 ol
+  if not zp_mkdir_p2
+    zg_err zg_e_io
+    ret 66
+  end
+  if not zp_dir_exists_p2
+    zg_err zg_e_io
+    ret 66
+  end
+  if or not zc_join_out zc_f_cap not zc_write_cap_p2
+    zg_err zg_e_io
+    ret 66
+  end
+  if or not zc_join_out zc_f_mf not zg_write_p2_buf mf_len 420
+    zg_err zg_e_io
+    ret 66
+  end
+  zc_emit_meta_json
+  zg_sha_obuf get zg_on 0
+  for j ulong 32
+    put zc_meta_sha j get sh_dig j
+  end
+  if or not zc_join_out zc_f_meta not zg_write_p2_obuf 420
+    zg_err zg_e_io
+    ret 66
+  end
+  zc_emit_bundle_sums
+  zg_sha_obuf get zg_on 0
+  for k ulong 32
+    put zc_bnd_sha k get sh_dig k
+  end
+  if or not zc_join_out zc_f_sums not zg_write_p2_obuf 420
+    zg_err zg_e_io
+    ret 66
+  end
+  for q ulong 32
+    put os q get zc_omp_sha q
+    put ms q get zc_mf_sha q
+    put js q get zc_meta_sha q
+    put bs q get zc_bnd_sha q
+  end
+  if not zc_readback_sha_eq zc_f_cap os long ZC_CAP_LEN
+    zg_err zc_e_rb
+    ret 75
+  end
+  if not zc_readback_sha_eq zc_f_mf ms long mf_len
+    zg_err zc_e_rb
+    ret 75
+  end
+  if not zc_readback_sha_eq zc_f_meta js -1
+    zg_err zc_e_rb
+    ret 75
+  end
+  if not zc_readback_sha_eq zc_f_sums bs -1
+    zg_err zc_e_rb
+    ret 75
+  end
+  ret 0
+end
+
+fn zc_emit_bundle_ok to void
+  bs = new uchar 32 0
+  for i ulong 32
+    put bs i get zc_bnd_sha i
+  end
+  put zg_on 0 0
+  zg_ot zc_m_zen1
+  ol = get zc_outdir_l 0
+  for k ulong ol bound 4096
+    zg_ob get zc_outdir k
+  end
+  zg_ot zc_m_bsha
+  zg_ohex32 bs
+  zg_ot zc_m_x0
+  zc_ohex64 zc_cap_get64 16
+  zg_ob 10
+  zg_oflush 1
+end
+
+fn zc_cmd_package_zenodo to int
+  ac = zp_argc
+  if and ne ac 8 ne ac 9
+    zg_err zg_e_usage
+    ret 60
+  end
+  if not zc_load_meta_args ac
+    zg_err zc_e_meta
+    ret 60
+  end
+  pl = zg_arg_p1 2
+  rc = zg_replay 1
+  if ne rc 0
+    ret int rc
+  end
+  for i ulong 32
+    put zc_fr i get zg_prev i
+  end
+  plc = zg_arg_p2 3
+  if zp_dir_exists_p2
+    zg_err zc_e_cap
+    ret 74
+  end
+  cn = zg_load_p2
+  if ne cn long ZC_CAP_LEN
+    zg_err zc_e_cap
+    ret 74
+  end
+  for j ulong ZC_CAP_LEN
+    put zc_cap j get zg_buf j
+  end
+  if ne zc_verify_cap_mem 0
+    zg_err zc_e_cap
+    ret 74
+  end
+  zc_sha_cap
+  plm = zg_arg_p2 4
+  if zp_dir_exists_p2
+    zg_err zc_e_mf
+    ret 62
+  end
+  ml = zg_load_p2
+  if le ml 0
+    zg_err zc_e_mf
+    ret 62
+  end
+  zg_sha_buf ulong ml
+  for m ulong 32
+    put zc_mf_sha m get sh_dig m
+  end
+  wrc = zc_write_and_verify_bundle ulong ml
+  if ne wrc 0
+    ret wrc
+  end
+  zc_emit_bundle_ok
+  ret 0
+end

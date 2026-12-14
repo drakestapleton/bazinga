@@ -7,6 +7,9 @@
 ;   - Canonical Omega Artisan Contract Laws aligned to omega-mv/spec/artisan-ops.tsv
 ;     (all 13 opcodes, strict INDIVIDUAL retention dominance, authenticated binding,
 ;      OMEV01 -> OMEV02 admission migration correspondence, and 4 Artisan negative controls)
+;   - Collider-in-Zinga Protocol Laws (672-byte OMSC01 layout, collide-seal zero-axiom
+;     OMEV02 gate, verify-capsule tamper/x0 rejection, token-free package-zenodo bundle,
+;     outer publish fail-closed boundary, and 2 broken-model negative controls neg_ctrl_17..18)
 ;
 ; Foundation: empty environment, zero axioms, zero postulates, zero external solvers.
 
@@ -6053,3 +6056,678 @@ theorem Artisan.neg_ctrl_16_broken_unmigrated_omev01_strict_bypass
       Bool.false))
   by split_rfl
 
+; ============================================================================
+; Section 10: Collider-in-Zinga (OMSC01 + Zenodo Bundle + Outer Publish Boundary)
+; ============================================================================
+
+; --- 10A. Exact 672-Byte OMSC01 Wire Layout (aligned to omega-inspector/src/core/{defs,capsule}.om) ---
+
+def Collider.mul (forall a Nat (forall b Nat Nat))
+  (fun a Nat (fun b Nat
+    (Nat.rec@1 (fun _ Nat Nat) 0 (fun _ Nat (fun ih Nat (Core.add b ih))) a)))
+
+def Collider.OMSC01_MAGIC_OFF Nat 0
+def Collider.OMSC01_MAGIC_LEN Nat 6
+def Collider.OMSC01_VER_OFF Nat 6
+def Collider.OMSC01_VER_LEN Nat 1
+def Collider.OMSC01_PAD_OFF Nat 7
+def Collider.OMSC01_PAD_LEN Nat 1
+def Collider.OMSC01_FLAGS_OFF Nat 8
+def Collider.OMSC01_FLAGS_LEN Nat 4
+def Collider.OMSC01_STAGE_MASK_OFF Nat 12
+def Collider.OMSC01_STAGE_MASK_LEN Nat 4
+def Collider.OMSC01_X0_OFF Nat 16
+def Collider.OMSC01_X0_LEN Nat 8
+def Collider.OMSC01_ROOT_H_OFF Nat 24
+def Collider.OMSC01_ROOT_H_LEN Nat 8
+def Collider.OMSC01_HDR_LEN Nat 32
+
+def Collider.FRAME_IDX_OFF Nat 0
+def Collider.FRAME_PREV_OFF Nat 8
+def Collider.FRAME_ROLE_OFF Nat 16
+def Collider.FRAME_MET_OFF Nat 24
+def Collider.FRAME_OLO_OFF Nat 32
+def Collider.FRAME_OHI_OFF Nat 40
+def Collider.FRAME_LEANM_OFF Nat 48
+def Collider.FRAME_HASH_OFF Nat 56
+def Collider.OMSC01_FRAME_LEN Nat 64
+def Collider.OMSC01_NUM_STAGES Nat 10
+def Collider.OMSC01_CAPSULE_LEN Nat 672
+
+def Collider.stageOffset (forall s Nat Nat)
+  (fun s Nat (Core.add Collider.OMSC01_HDR_LEN (Collider.mul s Collider.OMSC01_FRAME_LEN)))
+
+theorem Collider.omsc01_layout_672
+  (And (Eq@1 Nat (Core.add Collider.OMSC01_MAGIC_OFF Collider.OMSC01_MAGIC_LEN) Collider.OMSC01_VER_OFF)
+  (And (Eq@1 Nat (Core.add Collider.OMSC01_VER_OFF Collider.OMSC01_VER_LEN) Collider.OMSC01_PAD_OFF)
+  (And (Eq@1 Nat (Core.add Collider.OMSC01_PAD_OFF Collider.OMSC01_PAD_LEN) Collider.OMSC01_FLAGS_OFF)
+  (And (Eq@1 Nat (Core.add Collider.OMSC01_FLAGS_OFF Collider.OMSC01_FLAGS_LEN) Collider.OMSC01_STAGE_MASK_OFF)
+  (And (Eq@1 Nat (Core.add Collider.OMSC01_STAGE_MASK_OFF Collider.OMSC01_STAGE_MASK_LEN) Collider.OMSC01_X0_OFF)
+  (And (Eq@1 Nat (Core.add Collider.OMSC01_X0_OFF Collider.OMSC01_X0_LEN) Collider.OMSC01_ROOT_H_OFF)
+  (And (Eq@1 Nat (Core.add Collider.OMSC01_ROOT_H_OFF Collider.OMSC01_ROOT_H_LEN) Collider.OMSC01_HDR_LEN)
+  (And (Eq@1 Nat (Core.add Collider.FRAME_IDX_OFF 8) Collider.FRAME_PREV_OFF)
+  (And (Eq@1 Nat (Core.add Collider.FRAME_PREV_OFF 8) Collider.FRAME_ROLE_OFF)
+  (And (Eq@1 Nat (Core.add Collider.FRAME_ROLE_OFF 8) Collider.FRAME_MET_OFF)
+  (And (Eq@1 Nat (Core.add Collider.FRAME_MET_OFF 8) Collider.FRAME_OLO_OFF)
+  (And (Eq@1 Nat (Core.add Collider.FRAME_OLO_OFF 8) Collider.FRAME_OHI_OFF)
+  (And (Eq@1 Nat (Core.add Collider.FRAME_OHI_OFF 8) Collider.FRAME_LEANM_OFF)
+  (And (Eq@1 Nat (Core.add Collider.FRAME_LEANM_OFF 8) Collider.FRAME_HASH_OFF)
+  (And (Eq@1 Nat (Core.add Collider.FRAME_HASH_OFF 8) Collider.OMSC01_FRAME_LEN)
+  (And (Eq@1 Nat (Collider.stageOffset 0) Collider.OMSC01_HDR_LEN)
+  (And (Eq@1 Nat (Core.add (Collider.stageOffset 0) Collider.OMSC01_FRAME_LEN) (Collider.stageOffset 1))
+  (And (Eq@1 Nat (Core.add (Collider.stageOffset 1) Collider.OMSC01_FRAME_LEN) (Collider.stageOffset 2))
+  (And (Eq@1 Nat (Core.add (Collider.stageOffset 2) Collider.OMSC01_FRAME_LEN) (Collider.stageOffset 3))
+  (And (Eq@1 Nat (Core.add (Collider.stageOffset 3) Collider.OMSC01_FRAME_LEN) (Collider.stageOffset 4))
+  (And (Eq@1 Nat (Core.add (Collider.stageOffset 4) Collider.OMSC01_FRAME_LEN) (Collider.stageOffset 5))
+  (And (Eq@1 Nat (Core.add (Collider.stageOffset 5) Collider.OMSC01_FRAME_LEN) (Collider.stageOffset 6))
+  (And (Eq@1 Nat (Core.add (Collider.stageOffset 6) Collider.OMSC01_FRAME_LEN) (Collider.stageOffset 7))
+  (And (Eq@1 Nat (Core.add (Collider.stageOffset 7) Collider.OMSC01_FRAME_LEN) (Collider.stageOffset 8))
+  (And (Eq@1 Nat (Core.add (Collider.stageOffset 8) Collider.OMSC01_FRAME_LEN) (Collider.stageOffset 9))
+  (And (Eq@1 Nat (Core.add (Collider.stageOffset 9) Collider.OMSC01_FRAME_LEN) Collider.OMSC01_CAPSULE_LEN)
+       (Eq@1 Nat (Core.add Collider.OMSC01_HDR_LEN (Collider.mul Collider.OMSC01_NUM_STAGES Collider.OMSC01_FRAME_LEN)) Collider.OMSC01_CAPSULE_LEN)))))))))))))))))))))))))))
+  by split_rfl
+
+; --- 10B. collide-seal Verified Frontier + Zero-Axiom OMEV02 Admission Law ---
+
+inductive Collider.SealRequest 0 0 1 Type
+ctor Collider.SealRequest.mk 6
+  (forall storeFrontierVerified Bool
+    (forall kernelV2Pass Bool
+      (forall axiomMask Nat
+        (forall rootDigest Nat
+          (forall expectedRootDigest Nat
+            (forall manifestBytes Nat
+              Collider.SealRequest))))))
+rec Collider.SealRequest.rec@u
+  (forall motive (forall r Collider.SealRequest Sort@u)
+    (forall f
+      (forall sfv Bool (forall kv2 Bool (forall am Nat (forall rd Nat (forall erd Nat (forall mb Nat
+        (motive (Collider.SealRequest.mk sfv kv2 am rd erd mb))))))))
+      (forall r Collider.SealRequest (motive r))))
+
+def Collider.SealRequest.storeFrontierVerified (forall r Collider.SealRequest Bool)
+  (fun r Collider.SealRequest (Collider.SealRequest.rec@1 (fun _ Collider.SealRequest Bool) (fun sfv Bool (fun kv2 Bool (fun am Nat (fun rd Nat (fun erd Nat (fun mb Nat sfv)))))) r))
+def Collider.SealRequest.kernelV2Pass (forall r Collider.SealRequest Bool)
+  (fun r Collider.SealRequest (Collider.SealRequest.rec@1 (fun _ Collider.SealRequest Bool) (fun sfv Bool (fun kv2 Bool (fun am Nat (fun rd Nat (fun erd Nat (fun mb Nat kv2)))))) r))
+def Collider.SealRequest.axiomMask (forall r Collider.SealRequest Nat)
+  (fun r Collider.SealRequest (Collider.SealRequest.rec@1 (fun _ Collider.SealRequest Nat) (fun sfv Bool (fun kv2 Bool (fun am Nat (fun rd Nat (fun erd Nat (fun mb Nat am)))))) r))
+def Collider.SealRequest.rootDigest (forall r Collider.SealRequest Nat)
+  (fun r Collider.SealRequest (Collider.SealRequest.rec@1 (fun _ Collider.SealRequest Nat) (fun sfv Bool (fun kv2 Bool (fun am Nat (fun rd Nat (fun erd Nat (fun mb Nat rd)))))) r))
+def Collider.SealRequest.expectedRootDigest (forall r Collider.SealRequest Nat)
+  (fun r Collider.SealRequest (Collider.SealRequest.rec@1 (fun _ Collider.SealRequest Nat) (fun sfv Bool (fun kv2 Bool (fun am Nat (fun rd Nat (fun erd Nat (fun mb Nat erd)))))) r))
+def Collider.SealRequest.manifestBytes (forall r Collider.SealRequest Nat)
+  (fun r Collider.SealRequest (Collider.SealRequest.rec@1 (fun _ Collider.SealRequest Nat) (fun sfv Bool (fun kv2 Bool (fun am Nat (fun rd Nat (fun erd Nat (fun mb Nat mb)))))) r))
+
+def Collider.sealAdmitted (forall r Collider.SealRequest Bool)
+  (fun r Collider.SealRequest
+    (Core.andB (Collider.SealRequest.storeFrontierVerified r)
+    (Core.andB (Collider.SealRequest.kernelV2Pass r)
+    (Core.andB (Core.beq (Collider.SealRequest.axiomMask r) 0)
+    (Core.andB (Core.beq (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r))
+               (Core.ltB 0 (Collider.SealRequest.manifestBytes r)))))))
+
+theorem Collider.collide_seal_requires_verified_frontier_and_zero_axiom_omev02
+  (forall r Collider.SealRequest
+    (Iff (Eq@1 Bool (Collider.sealAdmitted r) Bool.true)
+      (And (Eq@1 Bool (Collider.SealRequest.storeFrontierVerified r) Bool.true)
+      (And (Eq@1 Bool (Collider.SealRequest.kernelV2Pass r) Bool.true)
+      (And (Eq@1 Nat (Collider.SealRequest.axiomMask r) 0)
+      (And (Eq@1 Nat (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r))
+           (Core.lt 0 (Collider.SealRequest.manifestBytes r))))))))
+  (fun r Collider.SealRequest
+    (Core.andB_iff_combine
+      (Collider.SealRequest.storeFrontierVerified r)
+      (Core.andB (Collider.SealRequest.kernelV2Pass r) (Core.andB (Core.beq (Collider.SealRequest.axiomMask r) 0) (Core.andB (Core.beq (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r)) (Core.ltB 0 (Collider.SealRequest.manifestBytes r)))))
+      (Eq@1 Bool (Collider.SealRequest.storeFrontierVerified r) Bool.true)
+      (And (Eq@1 Bool (Collider.SealRequest.kernelV2Pass r) Bool.true) (And (Eq@1 Nat (Collider.SealRequest.axiomMask r) 0) (And (Eq@1 Nat (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r)) (Core.lt 0 (Collider.SealRequest.manifestBytes r)))))
+      (Iff.refl_prop (Eq@1 Bool (Collider.SealRequest.storeFrontierVerified r) Bool.true))
+      (Core.andB_iff_combine
+        (Collider.SealRequest.kernelV2Pass r)
+        (Core.andB (Core.beq (Collider.SealRequest.axiomMask r) 0) (Core.andB (Core.beq (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r)) (Core.ltB 0 (Collider.SealRequest.manifestBytes r))))
+        (Eq@1 Bool (Collider.SealRequest.kernelV2Pass r) Bool.true)
+        (And (Eq@1 Nat (Collider.SealRequest.axiomMask r) 0) (And (Eq@1 Nat (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r)) (Core.lt 0 (Collider.SealRequest.manifestBytes r))))
+        (Iff.refl_prop (Eq@1 Bool (Collider.SealRequest.kernelV2Pass r) Bool.true))
+        (Core.andB_iff_combine
+          (Core.beq (Collider.SealRequest.axiomMask r) 0)
+          (Core.andB (Core.beq (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r)) (Core.ltB 0 (Collider.SealRequest.manifestBytes r)))
+          (Eq@1 Nat (Collider.SealRequest.axiomMask r) 0)
+          (And (Eq@1 Nat (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r)) (Core.lt 0 (Collider.SealRequest.manifestBytes r)))
+          (Core.beq_true_iff (Collider.SealRequest.axiomMask r) 0)
+          (Core.andB_iff_combine
+            (Core.beq (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r))
+            (Core.ltB 0 (Collider.SealRequest.manifestBytes r))
+            (Eq@1 Nat (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r))
+            (Core.lt 0 (Collider.SealRequest.manifestBytes r))
+            (Core.beq_true_iff (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r))
+            (Iff.refl_prop (Core.lt 0 (Collider.SealRequest.manifestBytes r))))))))
+
+theorem Collider.collide_seal_refuses_missing_proof_or_nonzero_axiom
+  (forall r Collider.SealRequest
+    (forall hbad
+      (Or (Eq@1 Bool (Collider.SealRequest.storeFrontierVerified r) Bool.false)
+      (Or (Eq@1 Bool (Collider.SealRequest.kernelV2Pass r) Bool.false)
+      (Or (Not (Eq@1 Nat (Collider.SealRequest.axiomMask r) 0))
+      (Or (Not (Eq@1 Nat (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r)))
+          (Eq@1 Nat (Collider.SealRequest.manifestBytes r) 0)))))
+      (Eq@1 Bool (Collider.sealAdmitted r) Bool.false)))
+  (fun r Collider.SealRequest
+    (fun hbad
+      (Or (Eq@1 Bool (Collider.SealRequest.storeFrontierVerified r) Bool.false)
+      (Or (Eq@1 Bool (Collider.SealRequest.kernelV2Pass r) Bool.false)
+      (Or (Not (Eq@1 Nat (Collider.SealRequest.axiomMask r) 0))
+      (Or (Not (Eq@1 Nat (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r)))
+          (Eq@1 Nat (Collider.SealRequest.manifestBytes r) 0)))))
+      (Or.elim
+        (Eq@1 Bool (Collider.SealRequest.storeFrontierVerified r) Bool.false)
+        (Or (Eq@1 Bool (Collider.SealRequest.kernelV2Pass r) Bool.false) (Or (Not (Eq@1 Nat (Collider.SealRequest.axiomMask r) 0)) (Or (Not (Eq@1 Nat (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r))) (Eq@1 Nat (Collider.SealRequest.manifestBytes r) 0))))
+        (Eq@1 Bool (Collider.sealAdmitted r) Bool.false)
+        (fun hsf (Eq@1 Bool (Collider.SealRequest.storeFrontierVerified r) Bool.false)
+          (Core.andB_eq_false_of_left (Collider.SealRequest.storeFrontierVerified r)
+            (Core.andB (Collider.SealRequest.kernelV2Pass r) (Core.andB (Core.beq (Collider.SealRequest.axiomMask r) 0) (Core.andB (Core.beq (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r)) (Core.ltB 0 (Collider.SealRequest.manifestBytes r))))) hsf))
+        (fun hr1 (Or (Eq@1 Bool (Collider.SealRequest.kernelV2Pass r) Bool.false) (Or (Not (Eq@1 Nat (Collider.SealRequest.axiomMask r) 0)) (Or (Not (Eq@1 Nat (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r))) (Eq@1 Nat (Collider.SealRequest.manifestBytes r) 0))))
+          (Core.andB_eq_false_of_right (Collider.SealRequest.storeFrontierVerified r)
+            (Core.andB (Collider.SealRequest.kernelV2Pass r) (Core.andB (Core.beq (Collider.SealRequest.axiomMask r) 0) (Core.andB (Core.beq (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r)) (Core.ltB 0 (Collider.SealRequest.manifestBytes r)))))
+            (Or.elim
+              (Eq@1 Bool (Collider.SealRequest.kernelV2Pass r) Bool.false)
+              (Or (Not (Eq@1 Nat (Collider.SealRequest.axiomMask r) 0)) (Or (Not (Eq@1 Nat (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r))) (Eq@1 Nat (Collider.SealRequest.manifestBytes r) 0)))
+              (Eq@1 Bool (Core.andB (Collider.SealRequest.kernelV2Pass r) (Core.andB (Core.beq (Collider.SealRequest.axiomMask r) 0) (Core.andB (Core.beq (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r)) (Core.ltB 0 (Collider.SealRequest.manifestBytes r))))) Bool.false)
+              (fun hkv (Eq@1 Bool (Collider.SealRequest.kernelV2Pass r) Bool.false)
+                (Core.andB_eq_false_of_left (Collider.SealRequest.kernelV2Pass r)
+                  (Core.andB (Core.beq (Collider.SealRequest.axiomMask r) 0) (Core.andB (Core.beq (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r)) (Core.ltB 0 (Collider.SealRequest.manifestBytes r)))) hkv))
+              (fun hr2 (Or (Not (Eq@1 Nat (Collider.SealRequest.axiomMask r) 0)) (Or (Not (Eq@1 Nat (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r))) (Eq@1 Nat (Collider.SealRequest.manifestBytes r) 0)))
+                (Core.andB_eq_false_of_right (Collider.SealRequest.kernelV2Pass r)
+                  (Core.andB (Core.beq (Collider.SealRequest.axiomMask r) 0) (Core.andB (Core.beq (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r)) (Core.ltB 0 (Collider.SealRequest.manifestBytes r))))
+                  (Or.elim
+                    (Not (Eq@1 Nat (Collider.SealRequest.axiomMask r) 0))
+                    (Or (Not (Eq@1 Nat (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r))) (Eq@1 Nat (Collider.SealRequest.manifestBytes r) 0))
+                    (Eq@1 Bool (Core.andB (Core.beq (Collider.SealRequest.axiomMask r) 0) (Core.andB (Core.beq (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r)) (Core.ltB 0 (Collider.SealRequest.manifestBytes r)))) Bool.false)
+                    (fun hax (Not (Eq@1 Nat (Collider.SealRequest.axiomMask r) 0))
+                      (Core.andB_eq_false_of_left (Core.beq (Collider.SealRequest.axiomMask r) 0)
+                        (Core.andB (Core.beq (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r)) (Core.ltB 0 (Collider.SealRequest.manifestBytes r)))
+                        (Core.beq_false_of_ne (Collider.SealRequest.axiomMask r) 0 hax)))
+                    (fun hr3 (Or (Not (Eq@1 Nat (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r))) (Eq@1 Nat (Collider.SealRequest.manifestBytes r) 0))
+                      (Core.andB_eq_false_of_right (Core.beq (Collider.SealRequest.axiomMask r) 0)
+                        (Core.andB (Core.beq (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r)) (Core.ltB 0 (Collider.SealRequest.manifestBytes r)))
+                        (Or.elim
+                          (Not (Eq@1 Nat (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r)))
+                          (Eq@1 Nat (Collider.SealRequest.manifestBytes r) 0)
+                          (Eq@1 Bool (Core.andB (Core.beq (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r)) (Core.ltB 0 (Collider.SealRequest.manifestBytes r))) Bool.false)
+                          (fun hrt (Not (Eq@1 Nat (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r)))
+                            (Core.andB_eq_false_of_left (Core.beq (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r))
+                              (Core.ltB 0 (Collider.SealRequest.manifestBytes r))
+                              (Core.beq_false_of_ne (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r) hrt)))
+                          (fun hmb (Eq@1 Nat (Collider.SealRequest.manifestBytes r) 0)
+                            (Core.andB_eq_false_of_right (Core.beq (Collider.SealRequest.rootDigest r) (Collider.SealRequest.expectedRootDigest r))
+                              (Core.ltB 0 (Collider.SealRequest.manifestBytes r))
+                              (Eq.subst@1 Nat (fun m Nat (Eq@1 Bool (Core.ltB 0 m) Bool.false)) 0 (Collider.SealRequest.manifestBytes r)
+                                (Eq.symm@1 Nat (Collider.SealRequest.manifestBytes r) 0 hmb) (Eq.refl@1 Bool Bool.false))))
+                          hr3)))
+                    hr2)))
+              hr1)))
+        hbad)))
+
+; --- 10C. verify-capsule Tamper & Wrong-x0 Rejection Law ---
+
+def Collider.OMSC01_MAGIC_TAG Nat 1
+def Collider.OMSC01_VERSION Nat 1
+def Collider.OMSC01_STAGE_MASK Nat 1023
+
+inductive Collider.CapsuleCheck 0 0 1 Type
+ctor Collider.CapsuleCheck.mk 7
+  (forall sizeBytes Nat
+    (forall magicTag Nat
+      (forall version Nat
+        (forall stageMask Nat
+          (forall sealedPubBit Bool
+            (forall goldilocksChainValid Bool
+              (forall x0 Nat
+                Collider.CapsuleCheck)))))))
+rec Collider.CapsuleCheck.rec@u
+  (forall motive (forall c Collider.CapsuleCheck Sort@u)
+    (forall f
+      (forall sz Nat (forall mg Nat (forall ver Nat (forall sm Nat (forall sp Bool (forall gc Bool (forall x0 Nat
+        (motive (Collider.CapsuleCheck.mk sz mg ver sm sp gc x0)))))))))
+      (forall c Collider.CapsuleCheck (motive c))))
+
+def Collider.CapsuleCheck.sizeBytes (forall c Collider.CapsuleCheck Nat)
+  (fun c Collider.CapsuleCheck (Collider.CapsuleCheck.rec@1 (fun _ Collider.CapsuleCheck Nat) (fun sz Nat (fun mg Nat (fun ver Nat (fun sm Nat (fun sp Bool (fun gc Bool (fun x0 Nat sz))))))) c))
+def Collider.CapsuleCheck.magicTag (forall c Collider.CapsuleCheck Nat)
+  (fun c Collider.CapsuleCheck (Collider.CapsuleCheck.rec@1 (fun _ Collider.CapsuleCheck Nat) (fun sz Nat (fun mg Nat (fun ver Nat (fun sm Nat (fun sp Bool (fun gc Bool (fun x0 Nat mg))))))) c))
+def Collider.CapsuleCheck.version (forall c Collider.CapsuleCheck Nat)
+  (fun c Collider.CapsuleCheck (Collider.CapsuleCheck.rec@1 (fun _ Collider.CapsuleCheck Nat) (fun sz Nat (fun mg Nat (fun ver Nat (fun sm Nat (fun sp Bool (fun gc Bool (fun x0 Nat ver))))))) c))
+def Collider.CapsuleCheck.stageMask (forall c Collider.CapsuleCheck Nat)
+  (fun c Collider.CapsuleCheck (Collider.CapsuleCheck.rec@1 (fun _ Collider.CapsuleCheck Nat) (fun sz Nat (fun mg Nat (fun ver Nat (fun sm Nat (fun sp Bool (fun gc Bool (fun x0 Nat sm))))))) c))
+def Collider.CapsuleCheck.sealedPubBit (forall c Collider.CapsuleCheck Bool)
+  (fun c Collider.CapsuleCheck (Collider.CapsuleCheck.rec@1 (fun _ Collider.CapsuleCheck Bool) (fun sz Nat (fun mg Nat (fun ver Nat (fun sm Nat (fun sp Bool (fun gc Bool (fun x0 Nat sp))))))) c))
+def Collider.CapsuleCheck.goldilocksChainValid (forall c Collider.CapsuleCheck Bool)
+  (fun c Collider.CapsuleCheck (Collider.CapsuleCheck.rec@1 (fun _ Collider.CapsuleCheck Bool) (fun sz Nat (fun mg Nat (fun ver Nat (fun sm Nat (fun sp Bool (fun gc Bool (fun x0 Nat gc))))))) c))
+def Collider.CapsuleCheck.x0 (forall c Collider.CapsuleCheck Nat)
+  (fun c Collider.CapsuleCheck (Collider.CapsuleCheck.rec@1 (fun _ Collider.CapsuleCheck Nat) (fun sz Nat (fun mg Nat (fun ver Nat (fun sm Nat (fun sp Bool (fun gc Bool (fun x0 Nat x0))))))) c))
+
+def Collider.verifyCapsule (forall c Collider.CapsuleCheck (forall expectedX0 Nat Bool))
+  (fun c Collider.CapsuleCheck (fun expectedX0 Nat
+    (Core.andB (Core.beq (Collider.CapsuleCheck.sizeBytes c) Collider.OMSC01_CAPSULE_LEN)
+    (Core.andB (Core.beq (Collider.CapsuleCheck.magicTag c) Collider.OMSC01_MAGIC_TAG)
+    (Core.andB (Core.beq (Collider.CapsuleCheck.version c) Collider.OMSC01_VERSION)
+    (Core.andB (Core.beq (Collider.CapsuleCheck.stageMask c) Collider.OMSC01_STAGE_MASK)
+    (Core.andB (Collider.CapsuleCheck.sealedPubBit c)
+    (Core.andB (Collider.CapsuleCheck.goldilocksChainValid c)
+               (Core.beq (Collider.CapsuleCheck.x0 c) expectedX0)))))))))
+
+theorem Collider.verify_capsule_rejects_tamper_and_wrong_x0
+  (forall c Collider.CapsuleCheck (forall expectedX0 Nat
+    (Iff (Eq@1 Bool (Collider.verifyCapsule c expectedX0) Bool.true)
+      (And (Eq@1 Nat (Collider.CapsuleCheck.sizeBytes c) Collider.OMSC01_CAPSULE_LEN)
+      (And (Eq@1 Nat (Collider.CapsuleCheck.magicTag c) Collider.OMSC01_MAGIC_TAG)
+      (And (Eq@1 Nat (Collider.CapsuleCheck.version c) Collider.OMSC01_VERSION)
+      (And (Eq@1 Nat (Collider.CapsuleCheck.stageMask c) Collider.OMSC01_STAGE_MASK)
+      (And (Eq@1 Bool (Collider.CapsuleCheck.sealedPubBit c) Bool.true)
+      (And (Eq@1 Bool (Collider.CapsuleCheck.goldilocksChainValid c) Bool.true)
+           (Eq@1 Nat (Collider.CapsuleCheck.x0 c) expectedX0))))))))))
+  (fun c Collider.CapsuleCheck (fun expectedX0 Nat
+    (Core.andB_iff_combine
+      (Core.beq (Collider.CapsuleCheck.sizeBytes c) Collider.OMSC01_CAPSULE_LEN)
+      (Core.andB (Core.beq (Collider.CapsuleCheck.magicTag c) Collider.OMSC01_MAGIC_TAG) (Core.andB (Core.beq (Collider.CapsuleCheck.version c) Collider.OMSC01_VERSION) (Core.andB (Core.beq (Collider.CapsuleCheck.stageMask c) Collider.OMSC01_STAGE_MASK) (Core.andB (Collider.CapsuleCheck.sealedPubBit c) (Core.andB (Collider.CapsuleCheck.goldilocksChainValid c) (Core.beq (Collider.CapsuleCheck.x0 c) expectedX0))))))
+      (Eq@1 Nat (Collider.CapsuleCheck.sizeBytes c) Collider.OMSC01_CAPSULE_LEN)
+      (And (Eq@1 Nat (Collider.CapsuleCheck.magicTag c) Collider.OMSC01_MAGIC_TAG) (And (Eq@1 Nat (Collider.CapsuleCheck.version c) Collider.OMSC01_VERSION) (And (Eq@1 Nat (Collider.CapsuleCheck.stageMask c) Collider.OMSC01_STAGE_MASK) (And (Eq@1 Bool (Collider.CapsuleCheck.sealedPubBit c) Bool.true) (And (Eq@1 Bool (Collider.CapsuleCheck.goldilocksChainValid c) Bool.true) (Eq@1 Nat (Collider.CapsuleCheck.x0 c) expectedX0))))))
+      (Core.beq_true_iff (Collider.CapsuleCheck.sizeBytes c) Collider.OMSC01_CAPSULE_LEN)
+      (Core.andB_iff_combine
+        (Core.beq (Collider.CapsuleCheck.magicTag c) Collider.OMSC01_MAGIC_TAG)
+        (Core.andB (Core.beq (Collider.CapsuleCheck.version c) Collider.OMSC01_VERSION) (Core.andB (Core.beq (Collider.CapsuleCheck.stageMask c) Collider.OMSC01_STAGE_MASK) (Core.andB (Collider.CapsuleCheck.sealedPubBit c) (Core.andB (Collider.CapsuleCheck.goldilocksChainValid c) (Core.beq (Collider.CapsuleCheck.x0 c) expectedX0)))))
+        (Eq@1 Nat (Collider.CapsuleCheck.magicTag c) Collider.OMSC01_MAGIC_TAG)
+        (And (Eq@1 Nat (Collider.CapsuleCheck.version c) Collider.OMSC01_VERSION) (And (Eq@1 Nat (Collider.CapsuleCheck.stageMask c) Collider.OMSC01_STAGE_MASK) (And (Eq@1 Bool (Collider.CapsuleCheck.sealedPubBit c) Bool.true) (And (Eq@1 Bool (Collider.CapsuleCheck.goldilocksChainValid c) Bool.true) (Eq@1 Nat (Collider.CapsuleCheck.x0 c) expectedX0)))))
+        (Core.beq_true_iff (Collider.CapsuleCheck.magicTag c) Collider.OMSC01_MAGIC_TAG)
+        (Core.andB_iff_combine
+          (Core.beq (Collider.CapsuleCheck.version c) Collider.OMSC01_VERSION)
+          (Core.andB (Core.beq (Collider.CapsuleCheck.stageMask c) Collider.OMSC01_STAGE_MASK) (Core.andB (Collider.CapsuleCheck.sealedPubBit c) (Core.andB (Collider.CapsuleCheck.goldilocksChainValid c) (Core.beq (Collider.CapsuleCheck.x0 c) expectedX0))))
+          (Eq@1 Nat (Collider.CapsuleCheck.version c) Collider.OMSC01_VERSION)
+          (And (Eq@1 Nat (Collider.CapsuleCheck.stageMask c) Collider.OMSC01_STAGE_MASK) (And (Eq@1 Bool (Collider.CapsuleCheck.sealedPubBit c) Bool.true) (And (Eq@1 Bool (Collider.CapsuleCheck.goldilocksChainValid c) Bool.true) (Eq@1 Nat (Collider.CapsuleCheck.x0 c) expectedX0))))
+          (Core.beq_true_iff (Collider.CapsuleCheck.version c) Collider.OMSC01_VERSION)
+          (Core.andB_iff_combine
+            (Core.beq (Collider.CapsuleCheck.stageMask c) Collider.OMSC01_STAGE_MASK)
+            (Core.andB (Collider.CapsuleCheck.sealedPubBit c) (Core.andB (Collider.CapsuleCheck.goldilocksChainValid c) (Core.beq (Collider.CapsuleCheck.x0 c) expectedX0)))
+            (Eq@1 Nat (Collider.CapsuleCheck.stageMask c) Collider.OMSC01_STAGE_MASK)
+            (And (Eq@1 Bool (Collider.CapsuleCheck.sealedPubBit c) Bool.true) (And (Eq@1 Bool (Collider.CapsuleCheck.goldilocksChainValid c) Bool.true) (Eq@1 Nat (Collider.CapsuleCheck.x0 c) expectedX0)))
+            (Core.beq_true_iff (Collider.CapsuleCheck.stageMask c) Collider.OMSC01_STAGE_MASK)
+            (Core.andB_iff_combine
+              (Collider.CapsuleCheck.sealedPubBit c)
+              (Core.andB (Collider.CapsuleCheck.goldilocksChainValid c) (Core.beq (Collider.CapsuleCheck.x0 c) expectedX0))
+              (Eq@1 Bool (Collider.CapsuleCheck.sealedPubBit c) Bool.true)
+              (And (Eq@1 Bool (Collider.CapsuleCheck.goldilocksChainValid c) Bool.true) (Eq@1 Nat (Collider.CapsuleCheck.x0 c) expectedX0))
+              (Iff.refl_prop (Eq@1 Bool (Collider.CapsuleCheck.sealedPubBit c) Bool.true))
+              (Core.andB_iff_combine
+                (Collider.CapsuleCheck.goldilocksChainValid c)
+                (Core.beq (Collider.CapsuleCheck.x0 c) expectedX0)
+                (Eq@1 Bool (Collider.CapsuleCheck.goldilocksChainValid c) Bool.true)
+                (Eq@1 Nat (Collider.CapsuleCheck.x0 c) expectedX0)
+                (Iff.refl_prop (Eq@1 Bool (Collider.CapsuleCheck.goldilocksChainValid c) Bool.true))
+                (Core.beq_true_iff (Collider.CapsuleCheck.x0 c) expectedX0)))))))))
+
+theorem Collider.verify_capsule_refuses_tamper_or_wrong_x0
+  (forall c Collider.CapsuleCheck (forall expectedX0 Nat
+    (forall hbad
+      (Or (Not (Eq@1 Nat (Collider.CapsuleCheck.sizeBytes c) Collider.OMSC01_CAPSULE_LEN))
+      (Or (Not (Eq@1 Nat (Collider.CapsuleCheck.magicTag c) Collider.OMSC01_MAGIC_TAG))
+      (Or (Eq@1 Bool (Collider.CapsuleCheck.goldilocksChainValid c) Bool.false)
+          (Not (Eq@1 Nat (Collider.CapsuleCheck.x0 c) expectedX0)))))
+      (Eq@1 Bool (Collider.verifyCapsule c expectedX0) Bool.false))))
+  (fun c Collider.CapsuleCheck (fun expectedX0 Nat
+    (fun hbad
+      (Or (Not (Eq@1 Nat (Collider.CapsuleCheck.sizeBytes c) Collider.OMSC01_CAPSULE_LEN))
+      (Or (Not (Eq@1 Nat (Collider.CapsuleCheck.magicTag c) Collider.OMSC01_MAGIC_TAG))
+      (Or (Eq@1 Bool (Collider.CapsuleCheck.goldilocksChainValid c) Bool.false)
+          (Not (Eq@1 Nat (Collider.CapsuleCheck.x0 c) expectedX0)))))
+      (Or.elim
+        (Not (Eq@1 Nat (Collider.CapsuleCheck.sizeBytes c) Collider.OMSC01_CAPSULE_LEN))
+        (Or (Not (Eq@1 Nat (Collider.CapsuleCheck.magicTag c) Collider.OMSC01_MAGIC_TAG)) (Or (Eq@1 Bool (Collider.CapsuleCheck.goldilocksChainValid c) Bool.false) (Not (Eq@1 Nat (Collider.CapsuleCheck.x0 c) expectedX0))))
+        (Eq@1 Bool (Collider.verifyCapsule c expectedX0) Bool.false)
+        (fun hsz (Not (Eq@1 Nat (Collider.CapsuleCheck.sizeBytes c) Collider.OMSC01_CAPSULE_LEN))
+          (Core.andB_eq_false_of_left (Core.beq (Collider.CapsuleCheck.sizeBytes c) Collider.OMSC01_CAPSULE_LEN)
+            (Core.andB (Core.beq (Collider.CapsuleCheck.magicTag c) Collider.OMSC01_MAGIC_TAG) (Core.andB (Core.beq (Collider.CapsuleCheck.version c) Collider.OMSC01_VERSION) (Core.andB (Core.beq (Collider.CapsuleCheck.stageMask c) Collider.OMSC01_STAGE_MASK) (Core.andB (Collider.CapsuleCheck.sealedPubBit c) (Core.andB (Collider.CapsuleCheck.goldilocksChainValid c) (Core.beq (Collider.CapsuleCheck.x0 c) expectedX0))))))
+            (Core.beq_false_of_ne (Collider.CapsuleCheck.sizeBytes c) Collider.OMSC01_CAPSULE_LEN hsz)))
+        (fun hr1 (Or (Not (Eq@1 Nat (Collider.CapsuleCheck.magicTag c) Collider.OMSC01_MAGIC_TAG)) (Or (Eq@1 Bool (Collider.CapsuleCheck.goldilocksChainValid c) Bool.false) (Not (Eq@1 Nat (Collider.CapsuleCheck.x0 c) expectedX0))))
+          (Core.andB_eq_false_of_right (Core.beq (Collider.CapsuleCheck.sizeBytes c) Collider.OMSC01_CAPSULE_LEN)
+            (Core.andB (Core.beq (Collider.CapsuleCheck.magicTag c) Collider.OMSC01_MAGIC_TAG) (Core.andB (Core.beq (Collider.CapsuleCheck.version c) Collider.OMSC01_VERSION) (Core.andB (Core.beq (Collider.CapsuleCheck.stageMask c) Collider.OMSC01_STAGE_MASK) (Core.andB (Collider.CapsuleCheck.sealedPubBit c) (Core.andB (Collider.CapsuleCheck.goldilocksChainValid c) (Core.beq (Collider.CapsuleCheck.x0 c) expectedX0))))))
+            (Or.elim
+              (Not (Eq@1 Nat (Collider.CapsuleCheck.magicTag c) Collider.OMSC01_MAGIC_TAG))
+              (Or (Eq@1 Bool (Collider.CapsuleCheck.goldilocksChainValid c) Bool.false) (Not (Eq@1 Nat (Collider.CapsuleCheck.x0 c) expectedX0)))
+              (Eq@1 Bool (Core.andB (Core.beq (Collider.CapsuleCheck.magicTag c) Collider.OMSC01_MAGIC_TAG) (Core.andB (Core.beq (Collider.CapsuleCheck.version c) Collider.OMSC01_VERSION) (Core.andB (Core.beq (Collider.CapsuleCheck.stageMask c) Collider.OMSC01_STAGE_MASK) (Core.andB (Collider.CapsuleCheck.sealedPubBit c) (Core.andB (Collider.CapsuleCheck.goldilocksChainValid c) (Core.beq (Collider.CapsuleCheck.x0 c) expectedX0)))))) Bool.false)
+              (fun hmg (Not (Eq@1 Nat (Collider.CapsuleCheck.magicTag c) Collider.OMSC01_MAGIC_TAG))
+                (Core.andB_eq_false_of_left (Core.beq (Collider.CapsuleCheck.magicTag c) Collider.OMSC01_MAGIC_TAG)
+                  (Core.andB (Core.beq (Collider.CapsuleCheck.version c) Collider.OMSC01_VERSION) (Core.andB (Core.beq (Collider.CapsuleCheck.stageMask c) Collider.OMSC01_STAGE_MASK) (Core.andB (Collider.CapsuleCheck.sealedPubBit c) (Core.andB (Collider.CapsuleCheck.goldilocksChainValid c) (Core.beq (Collider.CapsuleCheck.x0 c) expectedX0)))))
+                  (Core.beq_false_of_ne (Collider.CapsuleCheck.magicTag c) Collider.OMSC01_MAGIC_TAG hmg)))
+              (fun hr2 (Or (Eq@1 Bool (Collider.CapsuleCheck.goldilocksChainValid c) Bool.false) (Not (Eq@1 Nat (Collider.CapsuleCheck.x0 c) expectedX0)))
+                (Core.andB_eq_false_of_right (Core.beq (Collider.CapsuleCheck.magicTag c) Collider.OMSC01_MAGIC_TAG)
+                  (Core.andB (Core.beq (Collider.CapsuleCheck.version c) Collider.OMSC01_VERSION) (Core.andB (Core.beq (Collider.CapsuleCheck.stageMask c) Collider.OMSC01_STAGE_MASK) (Core.andB (Collider.CapsuleCheck.sealedPubBit c) (Core.andB (Collider.CapsuleCheck.goldilocksChainValid c) (Core.beq (Collider.CapsuleCheck.x0 c) expectedX0)))))
+                  (Core.andB_eq_false_of_right (Core.beq (Collider.CapsuleCheck.version c) Collider.OMSC01_VERSION)
+                    (Core.andB (Core.beq (Collider.CapsuleCheck.stageMask c) Collider.OMSC01_STAGE_MASK) (Core.andB (Collider.CapsuleCheck.sealedPubBit c) (Core.andB (Collider.CapsuleCheck.goldilocksChainValid c) (Core.beq (Collider.CapsuleCheck.x0 c) expectedX0))))
+                    (Core.andB_eq_false_of_right (Core.beq (Collider.CapsuleCheck.stageMask c) Collider.OMSC01_STAGE_MASK)
+                      (Core.andB (Collider.CapsuleCheck.sealedPubBit c) (Core.andB (Collider.CapsuleCheck.goldilocksChainValid c) (Core.beq (Collider.CapsuleCheck.x0 c) expectedX0)))
+                      (Core.andB_eq_false_of_right (Collider.CapsuleCheck.sealedPubBit c)
+                        (Core.andB (Collider.CapsuleCheck.goldilocksChainValid c) (Core.beq (Collider.CapsuleCheck.x0 c) expectedX0))
+                        (Or.elim
+                          (Eq@1 Bool (Collider.CapsuleCheck.goldilocksChainValid c) Bool.false)
+                          (Not (Eq@1 Nat (Collider.CapsuleCheck.x0 c) expectedX0))
+                          (Eq@1 Bool (Core.andB (Collider.CapsuleCheck.goldilocksChainValid c) (Core.beq (Collider.CapsuleCheck.x0 c) expectedX0)) Bool.false)
+                          (fun hgc (Eq@1 Bool (Collider.CapsuleCheck.goldilocksChainValid c) Bool.false)
+                            (Core.andB_eq_false_of_left (Collider.CapsuleCheck.goldilocksChainValid c) (Core.beq (Collider.CapsuleCheck.x0 c) expectedX0) hgc))
+                          (fun hx0 (Not (Eq@1 Nat (Collider.CapsuleCheck.x0 c) expectedX0))
+                            (Core.andB_eq_false_of_right (Collider.CapsuleCheck.goldilocksChainValid c) (Core.beq (Collider.CapsuleCheck.x0 c) expectedX0)
+                              (Core.beq_false_of_ne (Collider.CapsuleCheck.x0 c) expectedX0 hx0)))
+                          hr2))))))
+              hr1)))
+        hbad))))
+
+; --- 10D. package-zenodo Deterministic Token-Free Bundle & Read-Back Law ---
+
+inductive Collider.ZenodoBundleReq 0 0 1 Type
+ctor Collider.ZenodoBundleReq.mk 6
+  (forall storeVerified Bool
+    (forall capsuleVerified Bool
+      (forall manifestVerified Bool
+        (forall readbackSha256Verified Bool
+          (forall coreTokenFree Bool
+            (forall ambientTokenPresent Bool
+              Collider.ZenodoBundleReq))))))
+rec Collider.ZenodoBundleReq.rec@u
+  (forall motive (forall r Collider.ZenodoBundleReq Sort@u)
+    (forall f
+      (forall sv Bool (forall cv Bool (forall mv Bool (forall rb Bool (forall ctf Bool (forall atp Bool
+        (motive (Collider.ZenodoBundleReq.mk sv cv mv rb ctf atp))))))))
+      (forall r Collider.ZenodoBundleReq (motive r))))
+
+def Collider.ZenodoBundleReq.storeVerified (forall r Collider.ZenodoBundleReq Bool)
+  (fun r Collider.ZenodoBundleReq (Collider.ZenodoBundleReq.rec@1 (fun _ Collider.ZenodoBundleReq Bool) (fun sv Bool (fun cv Bool (fun mv Bool (fun rb Bool (fun ctf Bool (fun atp Bool sv)))))) r))
+def Collider.ZenodoBundleReq.capsuleVerified (forall r Collider.ZenodoBundleReq Bool)
+  (fun r Collider.ZenodoBundleReq (Collider.ZenodoBundleReq.rec@1 (fun _ Collider.ZenodoBundleReq Bool) (fun sv Bool (fun cv Bool (fun mv Bool (fun rb Bool (fun ctf Bool (fun atp Bool cv)))))) r))
+def Collider.ZenodoBundleReq.manifestVerified (forall r Collider.ZenodoBundleReq Bool)
+  (fun r Collider.ZenodoBundleReq (Collider.ZenodoBundleReq.rec@1 (fun _ Collider.ZenodoBundleReq Bool) (fun sv Bool (fun cv Bool (fun mv Bool (fun rb Bool (fun ctf Bool (fun atp Bool mv)))))) r))
+def Collider.ZenodoBundleReq.readbackSha256Verified (forall r Collider.ZenodoBundleReq Bool)
+  (fun r Collider.ZenodoBundleReq (Collider.ZenodoBundleReq.rec@1 (fun _ Collider.ZenodoBundleReq Bool) (fun sv Bool (fun cv Bool (fun mv Bool (fun rb Bool (fun ctf Bool (fun atp Bool rb)))))) r))
+def Collider.ZenodoBundleReq.coreTokenFree (forall r Collider.ZenodoBundleReq Bool)
+  (fun r Collider.ZenodoBundleReq (Collider.ZenodoBundleReq.rec@1 (fun _ Collider.ZenodoBundleReq Bool) (fun sv Bool (fun cv Bool (fun mv Bool (fun rb Bool (fun ctf Bool (fun atp Bool ctf)))))) r))
+def Collider.ZenodoBundleReq.ambientTokenPresent (forall r Collider.ZenodoBundleReq Bool)
+  (fun r Collider.ZenodoBundleReq (Collider.ZenodoBundleReq.rec@1 (fun _ Collider.ZenodoBundleReq Bool) (fun sv Bool (fun cv Bool (fun mv Bool (fun rb Bool (fun ctf Bool (fun atp Bool atp)))))) r))
+
+def Collider.packageZenodo (forall r Collider.ZenodoBundleReq Bool)
+  (fun r Collider.ZenodoBundleReq
+    (Core.andB (Collider.ZenodoBundleReq.storeVerified r)
+    (Core.andB (Collider.ZenodoBundleReq.capsuleVerified r)
+    (Core.andB (Collider.ZenodoBundleReq.manifestVerified r)
+    (Core.andB (Collider.ZenodoBundleReq.readbackSha256Verified r)
+               (Collider.ZenodoBundleReq.coreTokenFree r))))))
+
+theorem Collider.package_zenodo_requires_verified_capsule_and_readback
+  (forall r Collider.ZenodoBundleReq
+    (Iff (Eq@1 Bool (Collider.packageZenodo r) Bool.true)
+      (And (Eq@1 Bool (Collider.ZenodoBundleReq.storeVerified r) Bool.true)
+      (And (Eq@1 Bool (Collider.ZenodoBundleReq.capsuleVerified r) Bool.true)
+      (And (Eq@1 Bool (Collider.ZenodoBundleReq.manifestVerified r) Bool.true)
+      (And (Eq@1 Bool (Collider.ZenodoBundleReq.readbackSha256Verified r) Bool.true)
+           (Eq@1 Bool (Collider.ZenodoBundleReq.coreTokenFree r) Bool.true)))))))
+  (fun r Collider.ZenodoBundleReq
+    (Core.andB_iff_combine
+      (Collider.ZenodoBundleReq.storeVerified r)
+      (Core.andB (Collider.ZenodoBundleReq.capsuleVerified r) (Core.andB (Collider.ZenodoBundleReq.manifestVerified r) (Core.andB (Collider.ZenodoBundleReq.readbackSha256Verified r) (Collider.ZenodoBundleReq.coreTokenFree r))))
+      (Eq@1 Bool (Collider.ZenodoBundleReq.storeVerified r) Bool.true)
+      (And (Eq@1 Bool (Collider.ZenodoBundleReq.capsuleVerified r) Bool.true) (And (Eq@1 Bool (Collider.ZenodoBundleReq.manifestVerified r) Bool.true) (And (Eq@1 Bool (Collider.ZenodoBundleReq.readbackSha256Verified r) Bool.true) (Eq@1 Bool (Collider.ZenodoBundleReq.coreTokenFree r) Bool.true))))
+      (Iff.refl_prop (Eq@1 Bool (Collider.ZenodoBundleReq.storeVerified r) Bool.true))
+      (Core.andB_iff_combine
+        (Collider.ZenodoBundleReq.capsuleVerified r)
+        (Core.andB (Collider.ZenodoBundleReq.manifestVerified r) (Core.andB (Collider.ZenodoBundleReq.readbackSha256Verified r) (Collider.ZenodoBundleReq.coreTokenFree r)))
+        (Eq@1 Bool (Collider.ZenodoBundleReq.capsuleVerified r) Bool.true)
+        (And (Eq@1 Bool (Collider.ZenodoBundleReq.manifestVerified r) Bool.true) (And (Eq@1 Bool (Collider.ZenodoBundleReq.readbackSha256Verified r) Bool.true) (Eq@1 Bool (Collider.ZenodoBundleReq.coreTokenFree r) Bool.true)))
+        (Iff.refl_prop (Eq@1 Bool (Collider.ZenodoBundleReq.capsuleVerified r) Bool.true))
+        (Core.andB_iff_combine
+          (Collider.ZenodoBundleReq.manifestVerified r)
+          (Core.andB (Collider.ZenodoBundleReq.readbackSha256Verified r) (Collider.ZenodoBundleReq.coreTokenFree r))
+          (Eq@1 Bool (Collider.ZenodoBundleReq.manifestVerified r) Bool.true)
+          (And (Eq@1 Bool (Collider.ZenodoBundleReq.readbackSha256Verified r) Bool.true) (Eq@1 Bool (Collider.ZenodoBundleReq.coreTokenFree r) Bool.true))
+          (Iff.refl_prop (Eq@1 Bool (Collider.ZenodoBundleReq.manifestVerified r) Bool.true))
+          (Core.andB_iff_combine
+            (Collider.ZenodoBundleReq.readbackSha256Verified r)
+            (Collider.ZenodoBundleReq.coreTokenFree r)
+            (Eq@1 Bool (Collider.ZenodoBundleReq.readbackSha256Verified r) Bool.true)
+            (Eq@1 Bool (Collider.ZenodoBundleReq.coreTokenFree r) Bool.true)
+            (Iff.refl_prop (Eq@1 Bool (Collider.ZenodoBundleReq.readbackSha256Verified r) Bool.true))
+            (Iff.refl_prop (Eq@1 Bool (Collider.ZenodoBundleReq.coreTokenFree r) Bool.true)))))))
+
+theorem Collider.package_zenodo_independent_of_ambient_token
+  (forall sv Bool (forall cv Bool (forall mv Bool (forall rb Bool (forall ctf Bool
+    (forall t1 Bool (forall t2 Bool
+      (Eq@1 Bool
+        (Collider.packageZenodo (Collider.ZenodoBundleReq.mk sv cv mv rb ctf t1))
+        (Collider.packageZenodo (Collider.ZenodoBundleReq.mk sv cv mv rb ctf t2))))))))))
+  (fun sv Bool (fun cv Bool (fun mv Bool (fun rb Bool (fun ctf Bool (fun t1 Bool (fun t2 Bool
+    (Eq.refl@1 Bool (Collider.packageZenodo (Collider.ZenodoBundleReq.mk sv cv mv rb ctf t1))))))))))
+
+; --- 10E. Outer Publish Boundary Fail-Closed Law (tools/zinga-publish-zenodo.sh) ---
+
+inductive Collider.OuterPublishReq 0 0 1 Type
+ctor Collider.OuterPublishReq.mk 6
+  (forall bundleSha256Ok Bool
+    (forall zingaVerifyCapsuleOk Bool
+      (forall inspectorVerifyCapsuleOk Bool
+        (forall metadataValid Bool
+          (forall liveMode Bool
+            (forall tokenPresent Bool
+              Collider.OuterPublishReq))))))
+rec Collider.OuterPublishReq.rec@u
+  (forall motive (forall r Collider.OuterPublishReq Sort@u)
+    (forall f
+      (forall bs Bool (forall zv Bool (forall iv Bool (forall md Bool (forall lm Bool (forall tp Bool
+        (motive (Collider.OuterPublishReq.mk bs zv iv md lm tp))))))))
+      (forall r Collider.OuterPublishReq (motive r))))
+
+def Collider.OuterPublishReq.bundleSha256Ok (forall r Collider.OuterPublishReq Bool)
+  (fun r Collider.OuterPublishReq (Collider.OuterPublishReq.rec@1 (fun _ Collider.OuterPublishReq Bool) (fun bs Bool (fun zv Bool (fun iv Bool (fun md Bool (fun lm Bool (fun tp Bool bs)))))) r))
+def Collider.OuterPublishReq.zingaVerifyCapsuleOk (forall r Collider.OuterPublishReq Bool)
+  (fun r Collider.OuterPublishReq (Collider.OuterPublishReq.rec@1 (fun _ Collider.OuterPublishReq Bool) (fun bs Bool (fun zv Bool (fun iv Bool (fun md Bool (fun lm Bool (fun tp Bool zv)))))) r))
+def Collider.OuterPublishReq.inspectorVerifyCapsuleOk (forall r Collider.OuterPublishReq Bool)
+  (fun r Collider.OuterPublishReq (Collider.OuterPublishReq.rec@1 (fun _ Collider.OuterPublishReq Bool) (fun bs Bool (fun zv Bool (fun iv Bool (fun md Bool (fun lm Bool (fun tp Bool iv)))))) r))
+def Collider.OuterPublishReq.metadataValid (forall r Collider.OuterPublishReq Bool)
+  (fun r Collider.OuterPublishReq (Collider.OuterPublishReq.rec@1 (fun _ Collider.OuterPublishReq Bool) (fun bs Bool (fun zv Bool (fun iv Bool (fun md Bool (fun lm Bool (fun tp Bool md)))))) r))
+def Collider.OuterPublishReq.liveMode (forall r Collider.OuterPublishReq Bool)
+  (fun r Collider.OuterPublishReq (Collider.OuterPublishReq.rec@1 (fun _ Collider.OuterPublishReq Bool) (fun bs Bool (fun zv Bool (fun iv Bool (fun md Bool (fun lm Bool (fun tp Bool lm)))))) r))
+def Collider.OuterPublishReq.tokenPresent (forall r Collider.OuterPublishReq Bool)
+  (fun r Collider.OuterPublishReq (Collider.OuterPublishReq.rec@1 (fun _ Collider.OuterPublishReq Bool) (fun bs Bool (fun zv Bool (fun iv Bool (fun md Bool (fun lm Bool (fun tp Bool tp)))))) r))
+
+def Collider.outerPreflightOk (forall r Collider.OuterPublishReq Bool)
+  (fun r Collider.OuterPublishReq
+    (Core.andB (Collider.OuterPublishReq.bundleSha256Ok r)
+    (Core.andB (Collider.OuterPublishReq.zingaVerifyCapsuleOk r)
+    (Core.andB (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r)
+               (Collider.OuterPublishReq.metadataValid r)))))
+
+def Collider.outerUploadAllowed (forall r Collider.OuterPublishReq Bool)
+  (fun r Collider.OuterPublishReq
+    (Core.andB (Collider.outerPreflightOk r)
+    (Core.andB (Collider.OuterPublishReq.liveMode r)
+               (Collider.OuterPublishReq.tokenPresent r))))
+
+def Collider.outerPublishCommandOk (forall r Collider.OuterPublishReq Bool)
+  (fun r Collider.OuterPublishReq
+    (Core.andB (Collider.outerPreflightOk r)
+               (Core.orB (Core.notB (Collider.OuterPublishReq.liveMode r))
+                         (Collider.OuterPublishReq.tokenPresent r))))
+
+theorem Collider.outer_publish_boundary_fail_closed
+  (forall r Collider.OuterPublishReq
+    (And
+      (forall hbad
+        (Or (Eq@1 Bool (Collider.OuterPublishReq.bundleSha256Ok r) Bool.false)
+        (Or (Eq@1 Bool (Collider.OuterPublishReq.zingaVerifyCapsuleOk r) Bool.false)
+        (Or (Eq@1 Bool (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) Bool.false)
+        (Or (Eq@1 Bool (Collider.OuterPublishReq.metadataValid r) Bool.false)
+            (And (Eq@1 Bool (Collider.OuterPublishReq.liveMode r) Bool.true)
+                 (Eq@1 Bool (Collider.OuterPublishReq.tokenPresent r) Bool.false))))))
+        (And (Eq@1 Bool (Collider.outerUploadAllowed r) Bool.false)
+             (Eq@1 Bool (Collider.outerPublishCommandOk r) Bool.false)))
+      (forall hdry
+        (Eq@1 Bool (Collider.OuterPublishReq.liveMode r) Bool.false)
+        (Eq@1 Bool (Collider.outerUploadAllowed r) Bool.false))))
+  (fun r Collider.OuterPublishReq
+    (And.intro
+      (forall hbad
+        (Or (Eq@1 Bool (Collider.OuterPublishReq.bundleSha256Ok r) Bool.false)
+        (Or (Eq@1 Bool (Collider.OuterPublishReq.zingaVerifyCapsuleOk r) Bool.false)
+        (Or (Eq@1 Bool (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) Bool.false)
+        (Or (Eq@1 Bool (Collider.OuterPublishReq.metadataValid r) Bool.false)
+            (And (Eq@1 Bool (Collider.OuterPublishReq.liveMode r) Bool.true)
+                 (Eq@1 Bool (Collider.OuterPublishReq.tokenPresent r) Bool.false))))))
+        (And (Eq@1 Bool (Collider.outerUploadAllowed r) Bool.false)
+             (Eq@1 Bool (Collider.outerPublishCommandOk r) Bool.false)))
+      (forall hdry
+        (Eq@1 Bool (Collider.OuterPublishReq.liveMode r) Bool.false)
+        (Eq@1 Bool (Collider.outerUploadAllowed r) Bool.false))
+      (fun hbad
+        (Or (Eq@1 Bool (Collider.OuterPublishReq.bundleSha256Ok r) Bool.false)
+        (Or (Eq@1 Bool (Collider.OuterPublishReq.zingaVerifyCapsuleOk r) Bool.false)
+        (Or (Eq@1 Bool (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) Bool.false)
+        (Or (Eq@1 Bool (Collider.OuterPublishReq.metadataValid r) Bool.false)
+            (And (Eq@1 Bool (Collider.OuterPublishReq.liveMode r) Bool.true)
+                 (Eq@1 Bool (Collider.OuterPublishReq.tokenPresent r) Bool.false))))))
+        (Or.elim
+          (Eq@1 Bool (Collider.OuterPublishReq.bundleSha256Ok r) Bool.false)
+          (Or (Eq@1 Bool (Collider.OuterPublishReq.zingaVerifyCapsuleOk r) Bool.false) (Or (Eq@1 Bool (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) Bool.false) (Or (Eq@1 Bool (Collider.OuterPublishReq.metadataValid r) Bool.false) (And (Eq@1 Bool (Collider.OuterPublishReq.liveMode r) Bool.true) (Eq@1 Bool (Collider.OuterPublishReq.tokenPresent r) Bool.false)))))
+          (And (Eq@1 Bool (Collider.outerUploadAllowed r) Bool.false) (Eq@1 Bool (Collider.outerPublishCommandOk r) Bool.false))
+          (fun hbs (Eq@1 Bool (Collider.OuterPublishReq.bundleSha256Ok r) Bool.false)
+            (And.intro (Eq@1 Bool (Collider.outerUploadAllowed r) Bool.false) (Eq@1 Bool (Collider.outerPublishCommandOk r) Bool.false)
+              (Core.andB_eq_false_of_left (Collider.outerPreflightOk r) (Core.andB (Collider.OuterPublishReq.liveMode r) (Collider.OuterPublishReq.tokenPresent r))
+                (Core.andB_eq_false_of_left (Collider.OuterPublishReq.bundleSha256Ok r) (Core.andB (Collider.OuterPublishReq.zingaVerifyCapsuleOk r) (Core.andB (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) (Collider.OuterPublishReq.metadataValid r))) hbs))
+              (Core.andB_eq_false_of_left (Collider.outerPreflightOk r) (Core.orB (Core.notB (Collider.OuterPublishReq.liveMode r)) (Collider.OuterPublishReq.tokenPresent r))
+                (Core.andB_eq_false_of_left (Collider.OuterPublishReq.bundleSha256Ok r) (Core.andB (Collider.OuterPublishReq.zingaVerifyCapsuleOk r) (Core.andB (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) (Collider.OuterPublishReq.metadataValid r))) hbs))))
+          (fun hr1 (Or (Eq@1 Bool (Collider.OuterPublishReq.zingaVerifyCapsuleOk r) Bool.false) (Or (Eq@1 Bool (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) Bool.false) (Or (Eq@1 Bool (Collider.OuterPublishReq.metadataValid r) Bool.false) (And (Eq@1 Bool (Collider.OuterPublishReq.liveMode r) Bool.true) (Eq@1 Bool (Collider.OuterPublishReq.tokenPresent r) Bool.false)))))
+            (Or.elim
+              (Eq@1 Bool (Collider.OuterPublishReq.zingaVerifyCapsuleOk r) Bool.false)
+              (Or (Eq@1 Bool (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) Bool.false) (Or (Eq@1 Bool (Collider.OuterPublishReq.metadataValid r) Bool.false) (And (Eq@1 Bool (Collider.OuterPublishReq.liveMode r) Bool.true) (Eq@1 Bool (Collider.OuterPublishReq.tokenPresent r) Bool.false))))
+              (And (Eq@1 Bool (Collider.outerUploadAllowed r) Bool.false) (Eq@1 Bool (Collider.outerPublishCommandOk r) Bool.false))
+              (fun hzv (Eq@1 Bool (Collider.OuterPublishReq.zingaVerifyCapsuleOk r) Bool.false)
+                (And.intro (Eq@1 Bool (Collider.outerUploadAllowed r) Bool.false) (Eq@1 Bool (Collider.outerPublishCommandOk r) Bool.false)
+                  (Core.andB_eq_false_of_left (Collider.outerPreflightOk r) (Core.andB (Collider.OuterPublishReq.liveMode r) (Collider.OuterPublishReq.tokenPresent r))
+                    (Core.andB_eq_false_of_right (Collider.OuterPublishReq.bundleSha256Ok r) (Core.andB (Collider.OuterPublishReq.zingaVerifyCapsuleOk r) (Core.andB (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) (Collider.OuterPublishReq.metadataValid r)))
+                      (Core.andB_eq_false_of_left (Collider.OuterPublishReq.zingaVerifyCapsuleOk r) (Core.andB (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) (Collider.OuterPublishReq.metadataValid r)) hzv)))
+                  (Core.andB_eq_false_of_left (Collider.outerPreflightOk r) (Core.orB (Core.notB (Collider.OuterPublishReq.liveMode r)) (Collider.OuterPublishReq.tokenPresent r))
+                    (Core.andB_eq_false_of_right (Collider.OuterPublishReq.bundleSha256Ok r) (Core.andB (Collider.OuterPublishReq.zingaVerifyCapsuleOk r) (Core.andB (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) (Collider.OuterPublishReq.metadataValid r)))
+                      (Core.andB_eq_false_of_left (Collider.OuterPublishReq.zingaVerifyCapsuleOk r) (Core.andB (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) (Collider.OuterPublishReq.metadataValid r)) hzv)))))
+              (fun hr2 (Or (Eq@1 Bool (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) Bool.false) (Or (Eq@1 Bool (Collider.OuterPublishReq.metadataValid r) Bool.false) (And (Eq@1 Bool (Collider.OuterPublishReq.liveMode r) Bool.true) (Eq@1 Bool (Collider.OuterPublishReq.tokenPresent r) Bool.false))))
+                (Or.elim
+                  (Eq@1 Bool (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) Bool.false)
+                  (Or (Eq@1 Bool (Collider.OuterPublishReq.metadataValid r) Bool.false) (And (Eq@1 Bool (Collider.OuterPublishReq.liveMode r) Bool.true) (Eq@1 Bool (Collider.OuterPublishReq.tokenPresent r) Bool.false)))
+                  (And (Eq@1 Bool (Collider.outerUploadAllowed r) Bool.false) (Eq@1 Bool (Collider.outerPublishCommandOk r) Bool.false))
+                  (fun hiv (Eq@1 Bool (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) Bool.false)
+                    (And.intro (Eq@1 Bool (Collider.outerUploadAllowed r) Bool.false) (Eq@1 Bool (Collider.outerPublishCommandOk r) Bool.false)
+                      (Core.andB_eq_false_of_left (Collider.outerPreflightOk r) (Core.andB (Collider.OuterPublishReq.liveMode r) (Collider.OuterPublishReq.tokenPresent r))
+                        (Core.andB_eq_false_of_right (Collider.OuterPublishReq.bundleSha256Ok r) (Core.andB (Collider.OuterPublishReq.zingaVerifyCapsuleOk r) (Core.andB (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) (Collider.OuterPublishReq.metadataValid r)))
+                          (Core.andB_eq_false_of_right (Collider.OuterPublishReq.zingaVerifyCapsuleOk r) (Core.andB (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) (Collider.OuterPublishReq.metadataValid r))
+                            (Core.andB_eq_false_of_left (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) (Collider.OuterPublishReq.metadataValid r) hiv))))
+                      (Core.andB_eq_false_of_left (Collider.outerPreflightOk r) (Core.orB (Core.notB (Collider.OuterPublishReq.liveMode r)) (Collider.OuterPublishReq.tokenPresent r))
+                        (Core.andB_eq_false_of_right (Collider.OuterPublishReq.bundleSha256Ok r) (Core.andB (Collider.OuterPublishReq.zingaVerifyCapsuleOk r) (Core.andB (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) (Collider.OuterPublishReq.metadataValid r)))
+                          (Core.andB_eq_false_of_right (Collider.OuterPublishReq.zingaVerifyCapsuleOk r) (Core.andB (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) (Collider.OuterPublishReq.metadataValid r))
+                            (Core.andB_eq_false_of_left (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) (Collider.OuterPublishReq.metadataValid r) hiv))))))
+                  (fun hr3 (Or (Eq@1 Bool (Collider.OuterPublishReq.metadataValid r) Bool.false) (And (Eq@1 Bool (Collider.OuterPublishReq.liveMode r) Bool.true) (Eq@1 Bool (Collider.OuterPublishReq.tokenPresent r) Bool.false)))
+                    (Or.elim
+                      (Eq@1 Bool (Collider.OuterPublishReq.metadataValid r) Bool.false)
+                      (And (Eq@1 Bool (Collider.OuterPublishReq.liveMode r) Bool.true) (Eq@1 Bool (Collider.OuterPublishReq.tokenPresent r) Bool.false))
+                      (And (Eq@1 Bool (Collider.outerUploadAllowed r) Bool.false) (Eq@1 Bool (Collider.outerPublishCommandOk r) Bool.false))
+                      (fun hmd (Eq@1 Bool (Collider.OuterPublishReq.metadataValid r) Bool.false)
+                        (And.intro (Eq@1 Bool (Collider.outerUploadAllowed r) Bool.false) (Eq@1 Bool (Collider.outerPublishCommandOk r) Bool.false)
+                          (Core.andB_eq_false_of_left (Collider.outerPreflightOk r) (Core.andB (Collider.OuterPublishReq.liveMode r) (Collider.OuterPublishReq.tokenPresent r))
+                            (Core.andB_eq_false_of_right (Collider.OuterPublishReq.bundleSha256Ok r) (Core.andB (Collider.OuterPublishReq.zingaVerifyCapsuleOk r) (Core.andB (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) (Collider.OuterPublishReq.metadataValid r)))
+                              (Core.andB_eq_false_of_right (Collider.OuterPublishReq.zingaVerifyCapsuleOk r) (Core.andB (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) (Collider.OuterPublishReq.metadataValid r))
+                                (Core.andB_eq_false_of_right (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) (Collider.OuterPublishReq.metadataValid r) hmd))))
+                          (Core.andB_eq_false_of_left (Collider.outerPreflightOk r) (Core.orB (Core.notB (Collider.OuterPublishReq.liveMode r)) (Collider.OuterPublishReq.tokenPresent r))
+                            (Core.andB_eq_false_of_right (Collider.OuterPublishReq.bundleSha256Ok r) (Core.andB (Collider.OuterPublishReq.zingaVerifyCapsuleOk r) (Core.andB (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) (Collider.OuterPublishReq.metadataValid r)))
+                              (Core.andB_eq_false_of_right (Collider.OuterPublishReq.zingaVerifyCapsuleOk r) (Core.andB (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) (Collider.OuterPublishReq.metadataValid r))
+                                (Core.andB_eq_false_of_right (Collider.OuterPublishReq.inspectorVerifyCapsuleOk r) (Collider.OuterPublishReq.metadataValid r) hmd))))))
+                      (fun hlt (And (Eq@1 Bool (Collider.OuterPublishReq.liveMode r) Bool.true) (Eq@1 Bool (Collider.OuterPublishReq.tokenPresent r) Bool.false))
+                        (And.elim
+                          (Eq@1 Bool (Collider.OuterPublishReq.liveMode r) Bool.true)
+                          (Eq@1 Bool (Collider.OuterPublishReq.tokenPresent r) Bool.false)
+                          (And (Eq@1 Bool (Collider.outerUploadAllowed r) Bool.false) (Eq@1 Bool (Collider.outerPublishCommandOk r) Bool.false))
+                          (fun hlm (Eq@1 Bool (Collider.OuterPublishReq.liveMode r) Bool.true)
+                          (fun htp (Eq@1 Bool (Collider.OuterPublishReq.tokenPresent r) Bool.false)
+                            (And.intro (Eq@1 Bool (Collider.outerUploadAllowed r) Bool.false) (Eq@1 Bool (Collider.outerPublishCommandOk r) Bool.false)
+                              (Core.andB_eq_false_of_right (Collider.outerPreflightOk r) (Core.andB (Collider.OuterPublishReq.liveMode r) (Collider.OuterPublishReq.tokenPresent r))
+                                (Core.andB_eq_false_of_right (Collider.OuterPublishReq.liveMode r) (Collider.OuterPublishReq.tokenPresent r) htp))
+                              (Core.andB_eq_false_of_right (Collider.outerPreflightOk r) (Core.orB (Core.notB (Collider.OuterPublishReq.liveMode r)) (Collider.OuterPublishReq.tokenPresent r))
+                                (Eq.trans@1 Bool
+                                  (Core.orB (Core.notB (Collider.OuterPublishReq.liveMode r)) (Collider.OuterPublishReq.tokenPresent r))
+                                  (Core.orB (Core.notB Bool.true) (Collider.OuterPublishReq.tokenPresent r))
+                                  Bool.false
+                                  (Eq.congrArg@1,1 Bool Bool (fun b Bool (Core.orB (Core.notB b) (Collider.OuterPublishReq.tokenPresent r))) (Collider.OuterPublishReq.liveMode r) Bool.true hlm)
+                                  htp)))))
+                          hlt))
+                      hr3))
+                  hr2))
+              hr1))
+          hbad))
+      (fun hdry (Eq@1 Bool (Collider.OuterPublishReq.liveMode r) Bool.false)
+        (Core.andB_eq_false_of_right (Collider.outerPreflightOk r) (Core.andB (Collider.OuterPublishReq.liveMode r) (Collider.OuterPublishReq.tokenPresent r))
+          (Core.andB_eq_false_of_left (Collider.OuterPublishReq.liveMode r) (Collider.OuterPublishReq.tokenPresent r) hdry)))))
+
+; --- 10F. Collider Broken-Model Negative Controls (neg_ctrl_17..neg_ctrl_18) ---
+
+def Collider.brokenMagicSizeOnlyVerify (forall c Collider.CapsuleCheck (forall expectedX0 Nat Bool))
+  (fun c Collider.CapsuleCheck (fun expectedX0 Nat
+    (Core.andB (Core.beq (Collider.CapsuleCheck.sizeBytes c) Collider.OMSC01_CAPSULE_LEN)
+               (Core.beq (Collider.CapsuleCheck.magicTag c) Collider.OMSC01_MAGIC_TAG))))
+
+theorem Collider.neg_ctrl_17_broken_tampered_omsc01_accepted
+  (And
+    (Eq@1 Bool
+      (Collider.brokenMagicSizeOnlyVerify
+        (Collider.CapsuleCheck.mk 672 1 1 1023 Bool.true Bool.false 42) 42)
+      Bool.true)
+    (Eq@1 Bool
+      (Collider.verifyCapsule
+        (Collider.CapsuleCheck.mk 672 1 1 1023 Bool.true Bool.false 42) 42)
+      Bool.false))
+  by split_rfl
+
+def Collider.brokenUnverifiedSeal (forall r Collider.SealRequest Bool)
+  (fun r Collider.SealRequest
+    (Core.andB (Collider.SealRequest.storeFrontierVerified r)
+               (Core.ltB 0 (Collider.SealRequest.manifestBytes r))))
+
+def Collider.brokenUncheckedZenodoPackage (forall r Collider.ZenodoBundleReq Bool)
+  (fun r Collider.ZenodoBundleReq
+    (Core.andB (Collider.ZenodoBundleReq.storeVerified r)
+               (Collider.ZenodoBundleReq.manifestVerified r)))
+
+theorem Collider.neg_ctrl_18_broken_unverified_zenodo_bundle
+  (And
+    (Eq@1 Bool
+      (Collider.brokenUnverifiedSeal
+        (Collider.SealRequest.mk Bool.true Bool.false 1 99 99 364))
+      Bool.true)
+  (And
+    (Eq@1 Bool
+      (Collider.sealAdmitted
+        (Collider.SealRequest.mk Bool.true Bool.false 1 99 99 364))
+      Bool.false)
+  (And
+    (Eq@1 Bool
+      (Collider.brokenUncheckedZenodoPackage
+        (Collider.ZenodoBundleReq.mk Bool.true Bool.true Bool.true Bool.false Bool.true Bool.false))
+      Bool.true)
+    (Eq@1 Bool
+      (Collider.packageZenodo
+        (Collider.ZenodoBundleReq.mk Bool.true Bool.true Bool.true Bool.false Bool.true Bool.false))
+      Bool.false))))
+  (And.intro
+    (Eq@1 Bool (Collider.brokenUnverifiedSeal (Collider.SealRequest.mk Bool.true Bool.false 1 99 99 364)) Bool.true)
+    (And (Eq@1 Bool (Collider.sealAdmitted (Collider.SealRequest.mk Bool.true Bool.false 1 99 99 364)) Bool.false)
+    (And (Eq@1 Bool (Collider.brokenUncheckedZenodoPackage (Collider.ZenodoBundleReq.mk Bool.true Bool.true Bool.true Bool.false Bool.true Bool.false)) Bool.true)
+         (Eq@1 Bool (Collider.packageZenodo (Collider.ZenodoBundleReq.mk Bool.true Bool.true Bool.true Bool.false Bool.true Bool.false)) Bool.false)))
+    (Eq.refl@1 Bool Bool.true)
+    (And.intro
+      (Eq@1 Bool (Collider.sealAdmitted (Collider.SealRequest.mk Bool.true Bool.false 1 99 99 364)) Bool.false)
+      (And (Eq@1 Bool (Collider.brokenUncheckedZenodoPackage (Collider.ZenodoBundleReq.mk Bool.true Bool.true Bool.true Bool.false Bool.true Bool.false)) Bool.true)
+           (Eq@1 Bool (Collider.packageZenodo (Collider.ZenodoBundleReq.mk Bool.true Bool.true Bool.true Bool.false Bool.true Bool.false)) Bool.false))
+      (Eq.refl@1 Bool Bool.false)
+      (And.intro
+        (Eq@1 Bool (Collider.brokenUncheckedZenodoPackage (Collider.ZenodoBundleReq.mk Bool.true Bool.true Bool.true Bool.false Bool.true Bool.false)) Bool.true)
+        (Eq@1 Bool (Collider.packageZenodo (Collider.ZenodoBundleReq.mk Bool.true Bool.true Bool.true Bool.false Bool.true Bool.false)) Bool.false)
+        (Eq.refl@1 Bool Bool.true)
+        (Eq.refl@1 Bool Bool.false))))

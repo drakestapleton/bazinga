@@ -10,7 +10,7 @@ OMRC="./tests/fixtures/sample.omrc"
 PROOFS_DIR="./tests/fixtures/proofs_evp"
 EVIDENTIA_KERNEL="${EVIDENTIA_KERNEL:-$(command -v evidentia_kernel_v2 2>/dev/null || ([ -x "$HOME/.local/bin/evidentia_kernel_v2" ] && echo "$HOME/.local/bin/evidentia_kernel_v2") || echo "/tmp/evid-61ed15d-build/build/evidentia_kernel_v2")}"
 EVIDENTIA_STORE="${EVIDENTIA_STORE:-$(command -v evidentia_store 2>/dev/null || ([ -x "$HOME/.local/bin/evidentia_store" ] && echo "$HOME/.local/bin/evidentia_store") || echo "/tmp/evid-61ed15d-build/build/evidentia_store")}"
-TRUSTED_ROOT="5371ee64c4078de467895449096b4dce00f7374305e07635feeb02eeaf45d8db"
+TRUSTED_ROOT="96c164bcd4b203dbe26802ccf1bf5bd68b1511e913b22150fbb74a7edcbed989"
 
 [ -x "$Z_BIN" ] || { echo "FAIL: $Z_BIN not built" >&2; exit 2; }
 [ -f "$OMRC" ] || { echo "FAIL: missing OMRC fixture $OMRC" >&2; exit 2; }
@@ -185,6 +185,7 @@ cp "$T/evid1.manifest" "$T/evid_tamper.manifest"
 printf 'X' | dd of="$T/evid_tamper.manifest" bs=1 seek=10 count=1 conv=notrunc 2>/dev/null
 check neg-derive-evp-tamper 68 run_z derive-evp-manifest bazinga "$PROOFS_DIR" --check "$T/evid_tamper.manifest"
 check derive-evp-repo-canonical 0 run_z derive-evp-manifest bazinga ./proofs --check ./proofs/evid.manifest
+grep -q 'ZINGA_EVP_MANIFEST_OK modules=1 body_sha256=8586fa1fec28562f9acac58ab4611e2ae1f057364a91bde45ed37436199feaf7' "$T/out" && { pass=$((pass+1)); echo "PASS derive-evp-repo-canonical-digest"; } || { fail=$((fail+1)); echo "FAIL derive-evp-repo-canonical-digest: $(cat "$T/out")"; }
 check neg-derive-lakefile-retired 64 run_z derive-lakefile bazinga "$PROOFS_DIR"
 [ ! -s "$T/out" ] && grep -q 'ERR_LAKEFILE_RETIRED' "$T/err" && { pass=$((pass+1)); echo "PASS neg-derive-lakefile-fail-closed"; } || { fail=$((fail+1)); echo "FAIL neg-derive-lakefile-fail-closed: out=$(cat "$T/out") err=$(cat "$T/err")"; }
 
@@ -352,11 +353,11 @@ check neg-export-tampered-store 24 run_z export-git "$T/store" "$T/edge_repo"
 
 # 18. Native OMEV02 .evp Verification, Adversarial Negative Controls, Manifest Audit & Clean-Room Check
 check verify-proofs-omev02 0 run_z verify-proofs "$EVIDENTIA_KERNEL" ./proofs/BazingaProtocolLaw.omev2 "$TRUSTED_ROOT"
-grep -q "OMEV02_KERNEL_V2_PASS profile=1 decls=479 slab_merkle_root=$TRUSTED_ROOT" "$T/out" && grep -q 'axiom_mask=0 declared_axioms=NONE' "$T/out" && { pass=$((pass+1)); echo "PASS verify-proofs-omev02-zero-axioms"; } || { fail=$((fail+1)); echo "FAIL verify-proofs-omev02-zero-axioms: $(cat "$T/out")"; }
+grep -q "OMEV02_KERNEL_V2_PASS profile=1 decls=566 slab_merkle_root=$TRUSTED_ROOT" "$T/out" && grep -q 'axiom_mask=0 declared_axioms=NONE' "$T/out" && { pass=$((pass+1)); echo "PASS verify-proofs-omev02-zero-axioms"; } || { fail=$((fail+1)); echo "FAIL verify-proofs-omev02-zero-axioms: $(cat "$T/out")"; }
 
 timeout 60 "$EVIDENTIA_STORE" goals ./proofs/BazingaProtocolLaw.omev2 > "$T/goals.txt" 2>"$T/goals.err"
 MANIFEST_RES=$(awk 'NR==FNR { if ($1=="goal") g[$2]=$3; next } FNR==1 { next } { split($0, f, "\t"); if (g[f[4]] == f[6] && f[6] != "") ok++; else bad++ } END { printf "ok=%d bad=%d", ok+0, bad+0 }' "$T/goals.txt" ./proofs/correspondence_manifest.tsv)
-[ "$MANIFEST_RES" = "ok=77 bad=0" ] && { pass=$((pass+1)); echo "PASS correspondence-manifest-77-of-77"; } || { fail=$((fail+1)); echo "FAIL correspondence-manifest-77-of-77: $MANIFEST_RES"; }
+[ "$MANIFEST_RES" = "ok=87 bad=0" ] && { pass=$((pass+1)); echo "PASS correspondence-manifest-87-of-87"; } || { fail=$((fail+1)); echo "FAIL correspondence-manifest-87-of-87: $MANIFEST_RES"; }
 
 # Adversarial negative controls (all fail-closed)
 check adv-author-spoof-nat 0 timeout 60 "$EVIDENTIA_STORE" author ./proofs/adversarial/spoof_nat.evp "$T/spoof_nat.omev2"
@@ -666,6 +667,107 @@ grep -q 'OMZB01_PULL_TCP_OK epoch=2' "$T/out" && { pass=$((pass+1)); echo "PASS 
 wait "$CTSRV_PID" 2>/dev/null || true
 cmp -s "$T/crumb_store/crumb.omzb" "$T/crumb_srv_tcp/crumb.omzb" && { pass=$((pass+1)); echo "PASS crumb-push-tcp-bit-exact"; } || { fail=$((fail+1)); echo "FAIL crumb-push-tcp-bit-exact"; }
 cmp -s "$T/crumb_store/crumb.omzb" "$T/crumb_pull_tcp/crumb.omzb" && { pass=$((pass+1)); echo "PASS crumb-pull-tcp-bit-exact"; } || { fail=$((fail+1)); echo "FAIL crumb-pull-tcp-bit-exact"; }
+
+# 21. Milestone 4: Collider-in-Zinga (OMSC01 672B capsule, Zenodo archival bundle, opt-in outer publish leaf)
+check collider-init-store 0 run_z init "$T/col_store" "$T/hot.seed" "$T/cold.pub"
+check collider-seal-ok 0 run_z collide-seal "$T/col_store" "$EVIDENTIA_KERNEL" ./proofs/BazingaProtocolLaw.omev2 "$TRUSTED_ROOT" ./proofs/evid.manifest "$T/col.omp"
+COL_X0=$(sed -n 's/.*x0=\(0x[0-9a-f]\{16\}\).*/\1/p' "$T/out" | head -n 1)
+COL_SHA=$(sed -n 's/.*omp_sha256=\([0-9a-f]\{64\}\).*/\1/p' "$T/out" | head -n 1)
+grep -q 'ZINGA_COLLIDE_SEAL_OK x0=0x[0-9a-f]\{16\} omp_sha256=[0-9a-f]\{64\} frontier=[0-9a-f]\{64\} bytes=672' "$T/out" && { pass=$((pass+1)); echo "PASS collider-seal-msg"; } || { fail=$((fail+1)); echo "FAIL collider-seal-msg: $(cat "$T/out")"; }
+[ -f "$T/col.omp" ] && [ "$(wc -c < "$T/col.omp")" -eq 672 ] && { pass=$((pass+1)); echo "PASS collider-seal-exact-672B"; } || { fail=$((fail+1)); echo "FAIL collider-seal-exact-672B"; }
+COL_DISK_SHA=$(sha256sum "$T/col.omp" | awk '{print $1}')
+[ -n "$COL_SHA" ] && [ "$COL_SHA" = "$COL_DISK_SHA" ] && { pass=$((pass+1)); echo "PASS collider-seal-sha256-match"; } || { fail=$((fail+1)); echo "FAIL collider-seal-sha256-match: out=$COL_SHA disk=$COL_DISK_SHA"; }
+
+# verify-capsule positive (without and with expected_x0_hex) + independent omega-inspector verify-capsule
+check collider-verify-capsule-no-x0 0 run_z verify-capsule "$T/col.omp"
+grep -q "ZINGA_CAPSULE_OK x0=$COL_X0 omp_sha256=$COL_SHA bytes=672" "$T/out" && { pass=$((pass+1)); echo "PASS collider-verify-capsule-no-x0-msg"; } || { fail=$((fail+1)); echo "FAIL collider-verify-capsule-no-x0-msg: $(cat "$T/out")"; }
+check collider-verify-capsule-with-x0 0 run_z verify-capsule "$T/col.omp" "$COL_X0"
+grep -q "ZINGA_CAPSULE_OK x0=$COL_X0 omp_sha256=$COL_SHA bytes=672" "$T/out" && { pass=$((pass+1)); echo "PASS collider-verify-capsule-with-x0-msg"; } || { fail=$((fail+1)); echo "FAIL collider-verify-capsule-with-x0-msg: $(cat "$T/out")"; }
+
+if [ -x "$INSPECTOR" ]; then
+  check collider-inspector-verify-capsule 0 "$INSPECTOR" verify-capsule "$T/col.omp"
+  grep -q '"verdict":"PASS"' "$T/out" && grep -q "\"omh08_x0\":\"$COL_X0\"" "$T/out" && { pass=$((pass+1)); echo "PASS collider-inspector-verify-capsule-pass-and-x0"; } || { fail=$((fail+1)); echo "FAIL collider-inspector-verify-capsule-pass-and-x0: $(cat "$T/out")"; }
+else
+  fail=$((fail+1)); echo "FAIL collider-inspector-missing"
+fi
+
+# Negative controls: 1-byte tamper in capsule -> BOTH zinga (rc=74) and omega-inspector refuse
+cp "$T/col.omp" "$T/col_tamper_body.omp"
+ORIG_B200=$(od -An -tx1 -j200 -N1 "$T/col_tamper_body.omp" | tr -d ' \n')
+FLIP_B200=$(printf '%02x' $(( (0x$ORIG_B200) ^ 1 )))
+printf "\\x$FLIP_B200" | dd of="$T/col_tamper_body.omp" bs=1 seek=200 count=1 conv=notrunc 2>/dev/null
+check neg-collider-tamper-1byte-body-zinga 74 run_z verify-capsule "$T/col_tamper_body.omp"
+if "$INSPECTOR" verify-capsule "$T/col_tamper_body.omp" > "$T/insp_bad.out" 2> "$T/insp_bad.err"; then
+  fail=$((fail+1)); echo "FAIL neg-collider-tamper-1byte-body-inspector: unexpectedly passed"
+else
+  if grep -q '"verdict":"PASS"' "$T/insp_bad.out"; then
+    fail=$((fail+1)); echo "FAIL neg-collider-tamper-1byte-body-inspector: PASS verdict on tampered capsule"
+  else
+    pass=$((pass+1)); echo "PASS neg-collider-tamper-1byte-body-inspector"
+  fi
+fi
+
+cp "$T/col.omp" "$T/col_tamper_hdr.omp"
+ORIG_B24=$(od -An -tx1 -j24 -N1 "$T/col_tamper_hdr.omp" | tr -d ' \n')
+FLIP_B24=$(printf '%02x' $(( (0x$ORIG_B24) ^ 1 )))
+printf "\\x$FLIP_B24" | dd of="$T/col_tamper_hdr.omp" bs=1 seek=24 count=1 conv=notrunc 2>/dev/null
+check neg-collider-tamper-1byte-hdr-zinga 74 run_z verify-capsule "$T/col_tamper_hdr.omp"
+
+# Negative control: wrong expected_x0_hex -> rc=76
+WRONG_X0="0x0000000000000001"
+[ "$COL_X0" = "$WRONG_X0" ] && WRONG_X0="0x0000000000000002"
+check neg-collider-wrong-x0 76 run_z verify-capsule "$T/col.omp" "$WRONG_X0"
+
+# Negative controls: collide-seal with wrong OMEV02 root or tampered store -> refused fail-closed, 0 capsule written
+check neg-collider-seal-wrong-root 74 run_z collide-seal "$T/col_store" "$EVIDENTIA_KERNEL" ./proofs/BazingaProtocolLaw.omev2 0000000000000000000000000000000000000000000000000000000000000000 ./proofs/evid.manifest "$T/col_badroot.omp"
+[ ! -e "$T/col_badroot.omp" ] && { pass=$((pass+1)); echo "PASS neg-collider-seal-wrong-root-no-file"; } || { fail=$((fail+1)); echo "FAIL neg-collider-seal-wrong-root-no-file"; }
+
+cp -R "$T/col_store" "$T/col_store_bad"
+printf '\x01' | dd of="$T/col_store_bad/zinga.seg" bs=1 seek=152 count=1 conv=notrunc 2>/dev/null
+check neg-collider-seal-tampered-store 24 run_z collide-seal "$T/col_store_bad" "$EVIDENTIA_KERNEL" ./proofs/BazingaProtocolLaw.omev2 "$TRUSTED_ROOT" ./proofs/evid.manifest "$T/col_badstore.omp"
+[ ! -e "$T/col_badstore.omp" ] && { pass=$((pass+1)); echo "PASS neg-collider-seal-tampered-store-no-file"; } || { fail=$((fail+1)); echo "FAIL neg-collider-seal-tampered-store-no-file"; }
+
+# package-zenodo positive + integrity checks + negative control on tampered capsule
+check collider-package-zenodo 0 run_z package-zenodo "$T/col_store" "$T/col.omp" ./proofs/evid.manifest "$T/zen_bundle" "Bazinga Milestone 4 Collider Verification" "M. Drake Stapleton" "10.5281/zenodo.25127321"
+grep -q "ZINGA_ZENODO_BUNDLE_OK dir=$T/zen_bundle bundle_sha256=[0-9a-f]\{64\} x0=$COL_X0" "$T/out" && { pass=$((pass+1)); echo "PASS collider-package-zenodo-msg"; } || { fail=$((fail+1)); echo "FAIL collider-package-zenodo-msg: $(cat "$T/out")"; }
+cmp -s "$T/col.omp" "$T/zen_bundle/capsule.omp" && cmp -s ./proofs/evid.manifest "$T/zen_bundle/evid.manifest" && { pass=$((pass+1)); echo "PASS collider-package-zenodo-files-exact"; } || { fail=$((fail+1)); echo "FAIL collider-package-zenodo-files-exact"; }
+jq -e --arg x0 "$COL_X0" '.metadata.creators[0].orcid == "0009-0002-6890-7111" and .metadata.license == "Apache-2.0" and .bazinga_bundle.capsule_bytes == 672 and .bazinga_bundle.capsule_x0 == $x0' "$T/zen_bundle/zenodo.metadata.json" >/dev/null 2>&1 && { pass=$((pass+1)); echo "PASS collider-package-zenodo-metadata-jq"; } || { fail=$((fail+1)); echo "FAIL collider-package-zenodo-metadata-jq"; }
+(cd "$T/zen_bundle" && sha256sum -c bundle.sha256 >/dev/null 2>&1) && { pass=$((pass+1)); echo "PASS collider-package-zenodo-bundle-sha256"; } || { fail=$((fail+1)); echo "FAIL collider-package-zenodo-bundle-sha256"; }
+
+check neg-collider-package-tampered-omp 74 run_z package-zenodo "$T/col_store" "$T/col_tamper_body.omp" ./proofs/evid.manifest "$T/zen_bundle_bad" "Tampered Test" "M. Drake Stapleton"
+[ ! -e "$T/zen_bundle_bad" ] && { pass=$((pass+1)); echo "PASS neg-collider-package-tampered-omp-no-dir"; } || { fail=$((fail+1)); echo "FAIL neg-collider-package-tampered-omp-no-dir"; }
+
+# Outer publish leaf tools/zinga-publish-zenodo.sh: --dry-run PASS, tampered REFUSED, --live without token REFUSED (rc=78)
+check collider-publish-dry-run-ok 0 env -u ZENODO_TOKEN ZINGA_BIN="$Z_BIN" RUNNER="$RUNNER_BIN" ./tools/zinga-publish-zenodo.sh --dry-run "$T/zen_bundle"
+grep -q "ZINGA_ZENODO_DRY_RUN_OK x0=$COL_X0 bundle_sha256=[0-9a-f]\{64\} token=ABSENT " "$T/out" && { pass=$((pass+1)); echo "PASS collider-publish-dry-run-msg"; } || { fail=$((fail+1)); echo "FAIL collider-publish-dry-run-msg: $(cat "$T/out")"; }
+
+cp -R "$T/zen_bundle" "$T/zen_bundle_tamper"
+cp "$T/col_tamper_body.omp" "$T/zen_bundle_tamper/capsule.omp"
+check neg-collider-publish-dry-run-tamper-sha 74 env -u ZENODO_TOKEN ZINGA_BIN="$Z_BIN" RUNNER="$RUNNER_BIN" ./tools/zinga-publish-zenodo.sh --dry-run "$T/zen_bundle_tamper"
+(cd "$T/zen_bundle_tamper" && sha256sum capsule.omp evid.manifest zenodo.metadata.json > bundle.sha256)
+check neg-collider-publish-dry-run-tamper-rehashed 74 env -u ZENODO_TOKEN ZINGA_BIN="$Z_BIN" RUNNER="$RUNNER_BIN" ./tools/zinga-publish-zenodo.sh --dry-run "$T/zen_bundle_tamper"
+
+check neg-collider-publish-live-no-token 78 env -u ZENODO_TOKEN ZINGA_BIN="$Z_BIN" RUNNER="$RUNNER_BIN" ./tools/zinga-publish-zenodo.sh --live "$T/zen_bundle"
+
+# Core binary hygiene: zero ZENODO_TOKEN / https://zenodo.org/api strings inside core zinga binary
+if strings "$Z_BIN" | grep -iqE 'ZENODO_TOKEN|https://zenodo\.org/api'; then
+  fail=$((fail+1)); echo "FAIL collider-core-binary-token-free"
+else
+  pass=$((pass+1)); echo "PASS collider-core-binary-token-free"
+fi
+
+# Cross-arch bit-exact 672-byte OMSC01 capsule parity (native aarch64 vs qemu-x86_64)
+if [ -x ./bin/zinga ] && [ -x ./bin/zinga-x86_64 ] && command -v qemu-x86_64 >/dev/null 2>&1; then
+  check collider-parity-seal-aarch64 0 ./bin/zinga collide-seal "$T/col_store" "$EVIDENTIA_KERNEL" ./proofs/BazingaProtocolLaw.omev2 "$TRUSTED_ROOT" ./proofs/evid.manifest "$T/col_parity_arm64.omp"
+  check collider-parity-seal-x86_64 0 qemu-x86_64 ./bin/zinga-x86_64 collide-seal "$T/col_store" "$EVIDENTIA_KERNEL" ./proofs/BazingaProtocolLaw.omev2 "$TRUSTED_ROOT" ./proofs/evid.manifest "$T/col_parity_x86.omp"
+  ARM64_SHA=$(sha256sum "$T/col_parity_arm64.omp" | awk '{print $1}')
+  X86_SHA=$(sha256sum "$T/col_parity_x86.omp" | awk '{print $1}')
+  if cmp -s "$T/col_parity_arm64.omp" "$T/col_parity_x86.omp" && [ "$ARM64_SHA" = "$X86_SHA" ] && [ "$(wc -c < "$T/col_parity_arm64.omp")" -eq 672 ]; then
+    pass=$((pass+1)); echo "PASS collider-cross-arch-672B-bit-exact-parity"
+  else
+    fail=$((fail+1)); echo "FAIL collider-cross-arch-672B-bit-exact-parity: arm64=$ARM64_SHA x86=$X86_SHA"
+  fi
+fi
 
 echo "BAZINGA_GATE pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]
